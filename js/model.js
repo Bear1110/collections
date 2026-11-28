@@ -16,6 +16,7 @@
 //   twdOnly （金額）只能填台幣
 //   tones   （單選）值 → 顏色（ok 綠、warn 黃、bad 紅、info 藍），列表上顯示成色塊
 //   quietValues （單選）手機卡片上不寫的值（常態，例如衣服的「在穿」）
+//   units   （單選）值 → 數量單位（鞋子算「雙」），沒寫的算「件」
 //   hideValues （單選）這些值的物品平常不顯示，篩選這一欄選到它才看得到（衣服的「已丟」）
 
 export const CURRENCIES = ['TWD', 'JPY', 'USD', 'EUR'];
@@ -30,7 +31,7 @@ export const KINDS = {
   clothes: {
     name: '衣服', icon: 'shirt', group_by: 'f1',
     fields: [
-      f('f1', '部位', 'choice', { options: ['短袖', '長袖', '外套', '長褲', '短褲'], filter: true, fixed: true }),
+      f('f1', '部位', 'choice', { options: ['短袖', '長袖', '外套', '長褲', '短褲', '鞋子'], filter: true, fixed: true, units: { 鞋子: '雙' } }),
       f('f2', '款式', 'choice', { options: [], filter: true, list: true, chips: true }),
       f('f3', '品牌', 'choice', { options: [], filter: true, list: true, chips: true }),
       f('f4', '尺寸', 'text'),
@@ -112,6 +113,12 @@ export function normDate(v) {
   if (d && (Number(d) < 1 || Number(d) > 31)) return null;
   return [y, mo && mo.padStart(2, '0'), d && d.padStart(2, '0')].filter(Boolean).join('-');
 }
+
+/** 是完整的年月日（日曆選得出來）；只填年或年月的要用文字輸入 */
+export const isFullDate = (v) => normDate(v)?.length === 10;
+
+/** 單選值的數量單位（見欄位的 units），預設「件」 */
+export const unitOf = (field, value) => field?.units?.[value] ?? '件';
 
 /** 金額：{ a: 原幣金額, c: 幣別, r: 匯率（1 原幣 = r 台幣） }。台幣的匯率固定 1 */
 export function normMoney(v) {

@@ -5,6 +5,22 @@ import * as m from '../js/model.js';
 
 const item = (name, data = {}, note = '') => ({ id: Math.random(), kind: 'proxy', name, note, data: JSON.stringify(data) });
 
+test('日期：完整年月日才用日曆，只有年或年月的用文字', () => {
+  assert.equal(m.isFullDate('2024-03-05'), true);
+  assert.equal(m.isFullDate('2024-03'), false);
+  assert.equal(m.isFullDate('2018'), false);
+  assert.equal(m.isFullDate(''), false);
+  assert.equal(m.isFullDate(undefined), false);
+  assert.equal(m.isFullDate('2024/3/5'), true); // 跟 normDate 看得懂的一樣
+});
+
+test('數量單位：鞋子算雙，其他算件', () => {
+  const part = m.KINDS.clothes.fields.find((x) => x.key === 'f1');
+  assert.equal(m.unitOf(part, '鞋子'), '雙');
+  assert.equal(m.unitOf(part, '短袖'), '件');
+  assert.equal(m.unitOf(undefined, 'x'), '件');
+});
+
 test('日期：可以只填年份或年月，格式統一成 YYYY-MM-DD', () => {
   assert.equal(m.normDate('2023/3/5'), '2023-03-05');
   assert.equal(m.normDate('2025/01/06'), '2025-01-06');

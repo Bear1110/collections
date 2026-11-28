@@ -347,9 +347,10 @@ function clothesList(parts, f, total) {
     const rows = p.items.filter(ok).map((i) => [clothesStatus(i) === '想丟', i]) // 想丟的排最後
       .sort((a, b) => a[0] - b[0] || byName(a[1], b[1])).map(([, i]) => i);
     if (!rows.length) return '';
+    const u = M.unitOf(C_PART, p.part);
     return groupCard({
       kind: 'clothes', key: p.part, name: p.part, opened: filtering || (opens[p.part] ?? true),
-      meta: `${p.kept} 件${p.toss ? ` · 想丟 ${p.toss} 件` : ''}`, amountLabel: '花費', amount: `NT$${fmt(p.spent, 0)}`,
+      meta: `${p.kept} ${u}${p.toss ? ` · 想丟 ${p.toss} ${u}` : ''}`, amountLabel: '花費', amount: `NT$${fmt(p.spent, 0)}`,
       table: `<div class="pt"><div class="pt-head has-tile"><span></span><span>衣服</span><span>尺寸</span><span>價格</span><span>狀態</span></div>
         ${rows.map(clothesRow).join('')}</div>`,
     });
@@ -372,7 +373,7 @@ function renderClothes() {
   const pill = (key, v, label, n) => kindPill('clothes', f, key, v, label, n);
   const parts = clothesParts(all);
   page.innerHTML = `<div class="kind-page">
-    ${pageHead({ kind: 'clothes', crumb: '我的衣櫃', title: '衣服', sub: '看看自己有什麼，少買重複的。', newLabel: '新增衣服', foreign: foreign.length })}
+    ${pageHead({ kind: 'clothes', crumb: '我的衣櫃', title: '衣服', sub: '衣服、鞋子都放這裡。看看自己有什麼，少買重複的。', newLabel: '新增衣服', foreign: foreign.length })}
     ${all.length ? `
     <div class="kpis">
       <div class="kpi"><span>衣櫃裡 ${svgIcon('shirt')}</span><b>${keep.length} 件</b><small>不含已丟</small></div>
@@ -655,8 +656,12 @@ function fieldInput(f, v) {
         </div>
         <p class="form-hint" data-money-hint="${f.key}"></p></div>`;
     }
-    case 'date':
-      return `<div class="form-group">${label}<input id="${id}" name="${f.key}" value="${esc(v ?? '')}" placeholder="2024-03-05、2024-03 或 2024" inputmode="numeric"></div>`;
+    case 'date': {
+      // 平常用日曆選；舊資料只填到年或年月（日曆放不下）就用文字，按下面的字可以切換（ACTIONS['date-mode']）
+      const m = DATE_MODE[!v || M.isFullDate(v) ? 'cal' : 'text'];
+      return `<div class="form-group">${label}<input id="${id}" name="${f.key}" type="${m.type}" inputmode="${m.inputMode}" value="${esc(v ?? '')}" placeholder="2024 或 2024-03">
+        <p class="form-hint"><button type="button" class="link-btn" data-action="date-mode" data-for="${id}">${m.btn}</button></p></div>`;
+    }
     case 'number':
       return `<div class="form-group">${label}<input id="${id}" type="number" step="any" name="${f.key}" value="${esc(v ?? '')}"></div>`;
     case 'tags':
@@ -669,6 +674,20 @@ function fieldInput(f, v) {
     default:
       return `<div class="form-group">${label}<input id="${id}" name="${f.key}" value="${esc(v ?? '')}"></div>`;
   }
+}
+
+/** 日期輸入的兩種樣子：日曆、只填年或年月（文字） */
+const DATE_MODE = {
+  cal: { type: 'date', inputMode: '', btn: '只記得年或月' },
+  text: { type: 'text', inputMode: 'numeric', btn: '用日曆選' },
+};
+/** 日期：日曆 ⇄ 文字。切到日曆時，只有年或年月的值會被清掉（日曆放不下） */
+function toggleDateMode(b) {
+  const input = document.getElementById(b.dataset.for);
+  const m = DATE_MODE[input.type === 'date' ? 'text' : 'cal'];
+  Object.assign(input, { type: m.type, inputMode: m.inputMode });
+  b.textContent = m.btn;
+  input.focus();
 }
 
 const urlHint = (l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${l.search ? `${icon('search')}搜尋「${esc(l.text)}」` : `${icon('external')}開啟 ${esc(l.text)}`}</a>`;
@@ -1222,6 +1241,7 @@ const ACTIONS = {
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),
   'close-modal': () => closeModal(),
+  'date-mode': (b) => toggleDateMode(b),
   'sync-pill': () => onSyncPillClick(),
   reload: () => location.reload(),
   'sign-in': () => signIn(), // 必須在點擊事件中同步呼叫（會開 Google 彈窗）
