@@ -1,4 +1,4 @@
-// 收藏整理：衣服、書、代購三頁（欄位寫死在 js/model.js 的 KINDS）；設定頁（Google 同步、匯出／匯入、危險區）沿用 reze-helper。
+// 收藏整理：衣櫃、書、代購三頁（欄位寫死在 js/model.js 的 KINDS）；設定頁（Google 同步、匯出／匯入、危險區）沿用 reze-helper。
 // 資料規則在 js/model.js（有測試），這個檔案只負責畫面。UI 規則見 docs/ui-guidelines.md。
 
 import * as db from './db.js';
@@ -36,7 +36,7 @@ function withSeen(kind, fields) {
   return fields.map((f) => (f.type === 'choice' ? { ...f, options: M.optionValues(f, items).map((o) => o.value) } : f));
 }
 
-// ---------------------------------------------------------------- 分頁列（固定：衣服、書、代購、設定）
+// ---------------------------------------------------------------- 分頁列（固定：衣櫃、書、代購、設定）
 
 function renderNav() {
   const tab = (key, iconName, label) =>
@@ -66,7 +66,8 @@ function linkIcon(url, cls = 'pt-link') {
 const kindPill = (kind, f, key, v, label, n) => `<button type="button" class="pill${(f[key] ?? '') === v ? ' active' : ''}" data-action="kind-filter" data-kind="${kind}" data-key="${key}" data-v="${esc(v)}">${esc(label)}${n != null ? ` <span>${n}</span>` : ''}</button>`;
 
 /** 頁首：小標、大標題、說明（可以放 HTML）、⋯ 選單、新增按鈕 */
-function pageHead({ kind, crumb, title, sub, newLabel, foreign, menu = '' }) {
+/** add：要不要有「新增」按鈕（按鈕字用 KINDS 的 item） */
+function pageHead({ kind, crumb, title = M.KINDS[kind].name, sub, add = true, foreign, menu = '' }) {
   return `<header class="trip-head">
       <div>
         <div class="crumb">${crumb}</div>
@@ -80,7 +81,7 @@ function pageHead({ kind, crumb, title, sub, newLabel, foreign, menu = '' }) {
             <button type="button" data-action="export-csv" data-kind="${kind}">${icon('download')}下載 CSV</button>
             ${menu}
           </div></details>
-        ${newLabel ? `<button type="button" class="btn btn-primary" data-action="new-item" data-kind="${kind}">${icon('plus')}${esc(newLabel)}</button>` : ''}
+        ${add ? `<button type="button" class="btn btn-primary" data-action="new-item" data-kind="${kind}">${icon('plus')}新增${esc(M.KINDS[kind].item)}</button>` : ''}
       </div>
     </header>`;
 }
@@ -244,7 +245,7 @@ function proxyList(sc, groups) {
       const opened = f || q ? true : opens[key] ?? !g.paid; // 篩選或搜尋時全部打開
       return personCard(g, rows, opened, dropTags);
     }).join('');
-  return cards || `<p class="empty-state">${sc.items.length ? '沒有符合的。換個篩選或關鍵字。' : '這一趟還沒有東西。按「新增商品」開始。'}</p>`;
+  return cards || `<p class="empty-state">${sc.items.length ? '沒有符合的。換個篩選或關鍵字。' : `這一趟還沒有東西。按「新增${M.KINDS.proxy.item}」開始。`}</p>`;
 }
 
 function renderProxy() {
@@ -262,7 +263,7 @@ function renderProxy() {
   page.innerHTML = `<div class="kind-page">
     ${pageHead({
       kind: 'proxy', crumb: `我的代購清單${sc.isClosed ? ' · <span class="badge tone-none">已結清</span>' : ''}`, title: sc.title,
-      sub: `幫朋友帶點喜歡的東西回家。${tripSelect(sc)}`, newLabel: sc.isClosed ? '' : '新增商品', foreign: foreign.length,
+      sub: `幫朋友帶點喜歡的東西回家。${tripSelect(sc)}`, add: !sc.isClosed, foreign: foreign.length,
       menu: `${isTag && !sc.isClosed ? `<button type="button" data-action="close-batch" data-tag="${esc(sc.trip)}">${icon('check')}結清這一趟</button>` : ''}
             ${isTag && sc.isClosed ? `<button type="button" data-action="reopen-batch" data-tag="${esc(sc.trip)}">${icon('refresh')}重新打開這一趟</button>` : ''}`,
     })}
@@ -291,7 +292,7 @@ function renderProxy() {
   if (trip) trip.onchange = () => { sc.filters.__batch = trip.value; saveFilters(); render(); };
 }
 
-// ================================================================ 衣服
+// ================================================================ 衣櫃
 // 我的衣櫃（標題、總覽、色系分布）→ 依部位一張卡片 → 每件（顏色方塊｜名稱、品牌、款式｜尺寸｜價格｜狀態）。
 // 「已丟」平常不顯示（在「已丟」篩選裡）；狀態膠囊點了直接改。
 
@@ -351,11 +352,11 @@ function clothesList(parts, f, total) {
     return groupCard({
       kind: 'clothes', key: p.part, name: p.part, opened: filtering || (opens[p.part] ?? true),
       meta: `${p.kept} ${u}${p.toss ? ` · 想丟 ${p.toss} ${u}` : ''}`, amountLabel: '花費', amount: `NT$${fmt(p.spent, 0)}`,
-      table: `<div class="pt"><div class="pt-head has-tile"><span></span><span>衣服</span><span>尺寸</span><span>價格</span><span>狀態</span></div>
+      table: `<div class="pt"><div class="pt-head has-tile"><span></span><span>品項</span><span>尺寸</span><span>價格</span><span>狀態</span></div>
         ${rows.map(clothesRow).join('')}</div>`,
     });
   }).join('');
-  return cards || `<p class="empty-state">${total ? '沒有符合的。換個篩選或關鍵字。' : '衣櫃還是空的。按「新增衣服」開始。'}</p>`;
+  return cards || `<p class="empty-state">${total ? '沒有符合的。換個篩選或關鍵字。' : `衣櫃還是空的。按「新增${M.KINDS.clothes.item}」開始。`}</p>`;
 }
 
 function renderClothes() {
@@ -373,7 +374,7 @@ function renderClothes() {
   const pill = (key, v, label, n) => kindPill('clothes', f, key, v, label, n);
   const parts = clothesParts(all);
   page.innerHTML = `<div class="kind-page">
-    ${pageHead({ kind: 'clothes', crumb: '我的衣櫃', title: '衣服', sub: '衣服、鞋子都放這裡。看看自己有什麼，少買重複的。', newLabel: '新增衣服', foreign: foreign.length })}
+    ${pageHead({ kind: 'clothes', crumb: '我的衣櫃', sub: '衣服、鞋子都放這裡。看看自己有什麼，少買重複的。', foreign: foreign.length })}
     ${all.length ? `
     <div class="kpis">
       <div class="kpi"><span>衣櫃裡 ${svgIcon('shirt')}</span><b>${keep.length} 件</b><small>不含已丟</small></div>
@@ -445,7 +446,7 @@ function booksList(authors, f, total) {
         ${rows.map(bookRow).join('')}</div>`,
     });
   }).join('');
-  return cards || `<p class="empty-state">${total ? '沒有符合的。換個篩選或關鍵字。' : '書櫃還是空的。按「新增書」開始。'}</p>`;
+  return cards || `<p class="empty-state">${total ? '沒有符合的。換個篩選或關鍵字。' : `書櫃還是空的。按「新增${M.KINDS.books.item}」開始。`}</p>`;
 }
 
 function renderBooks() {
@@ -461,7 +462,7 @@ function renderBooks() {
   const pill = (key, v, label, n) => kindPill('books', f, key, v, label, n);
   const many = authors.length > COLLAPSE_OVER;
   page.innerHTML = `<div class="kind-page">
-    ${pageHead({ kind: 'books', crumb: '我的書櫃', title: '書', sub: '買之前先搜一下，有沒有已經收過。', newLabel: '新增書', foreign: foreign.length })}
+    ${pageHead({ kind: 'books', crumb: '我的書櫃', sub: '買之前先搜一下，有沒有已經收過。', foreign: foreign.length })}
     <div class="book-search"><input class="search-input" id="search" type="search" placeholder="搜尋書名、作者、社團、標籤…" value="${esc(state.search.books ?? '')}" autocomplete="off"></div>
     ${all.length ? `
     <div class="kpis">
@@ -711,7 +712,7 @@ function itemModal(kind, id = null, preset = {}) {
   const data = item ? M.dataOf(item) : preset;
   const note = item?.note ?? preset.__note ?? '';
   openModal(`<div class="modal modal-wide"><form novalidate>
-    ${modalHeader(item ? `編輯${k.name}` : `新增${k.name}`, '儲存')}
+    ${modalHeader(`${item ? '編輯' : '新增'}${k.item}`, '儲存')}
     <div class="form-group"><label for="if-name">名稱 *</label><input id="if-name" name="name" value="${esc(item?.name ?? '')}" required autocomplete="off">
       <p class="form-hint" id="similar"></p></div>
     <div class="form-grid">${fields.map((f) => fieldInput(f, data[f.key])).join('')}
@@ -1065,10 +1066,10 @@ function renderSettings() {
 
 const TABLE_LABEL = { items: '物品' };
 
-/** 加入檔（tools/convert-csv.mjs 產生）：把物品加進衣服／書／代購，原本的資料不動 */
+/** 加入檔（tools/convert-csv.mjs 產生）：把物品加進衣櫃／書／代購，原本的資料不動 */
 function importPack(data) {
-  // 舊版的加入檔沒有 kind，用種類名稱對應（代購 → proxy）
-  const kind = data.kind ?? M.KIND_IDS.find((k) => M.KINDS[k].name === data.collection?.name);
+  // 舊版的加入檔沒有 kind，用種類名稱對應（代購 → proxy、以前的「衣服」→ clothes）
+  const kind = data.kind ?? M.kindByName(data.collection?.name);
   if (!M.KINDS[kind] || !Array.isArray(data.items)) throw new Error('加入檔的格式不對');
   const name = M.KINDS[kind].name;
   openModal(`<div class="modal"><form novalidate>
@@ -1204,7 +1205,7 @@ function onSyncStatus() {
 
 // ---------------------------------------------------------------- 路由與事件
 
-/** #clothes、#books、#proxy、#settings；其他都到衣服 */
+/** #clothes、#books、#proxy、#settings；其他都到衣櫃 */
 const PAGES = { clothes: renderClothes, books: renderBooks, proxy: renderProxy, settings: renderSettings };
 
 function render() {
@@ -1286,7 +1287,7 @@ function migrateLocal() {
     if (!Array.isArray(raw.collections)) return;
     const { tables, dropped } = M.migrateTables(raw);
     localStorage.setItem(key, JSON.stringify(tables));
-    if (dropped) console.warn(`舊資料有 ${dropped} 件不屬於衣服、書、代購，沒有轉`);
+    if (dropped) console.warn(`舊資料有 ${dropped} 件不屬於衣櫃、書、代購，沒有轉`);
   } catch (e) { console.error('舊資料轉換失敗', e); }
 }
 

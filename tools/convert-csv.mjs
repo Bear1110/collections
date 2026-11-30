@@ -2,7 +2,7 @@
 //
 // 用法：node tools/convert-csv.mjs REALDATA REALDATA/collection-backup-import.json
 //       node tools/convert-csv.mjs --proxy "REALDATA/代購 - 工作表1.csv" REALDATA/proxy-pack.json 第一批（代購：產生「加入檔」，匯入時加進去、不取代）
-//   第一個參數是放 CSV 的資料夾；檔名裡有「同人誌」的轉成「書」，其他（短袖、長袖、外套、長褲、短褲）轉成「衣服」，
+//   第一個參數是放 CSV 的資料夾；檔名裡有「同人誌」的轉成「書」，其他（短袖、長袖、外套、長褲、短褲）轉成「衣櫃」，
 //   檔名的最後一段（「Archive區 - 短袖.csv」的「短袖」）就是衣服的「部位」。
 // 輸出檔含真實資料，放在 REALDATA/（不進 git）。下面的規則有測試：test/convert.test.mjs（只用假資料）。
 

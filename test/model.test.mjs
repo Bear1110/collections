@@ -144,6 +144,7 @@ test('種類：欄位代號不重複、分組欄位存在、數量欄位存在',
     const keys = k.fields.map((x) => x.key);
     assert.equal(new Set(keys).size, keys.length, id);
     assert.ok(keys.includes(k.group_by), id);
+    assert.ok(k.name && k.item, `${id} 要有 name 和 item`);
     for (const x of k.fields) if (x.qty) assert.equal(k.fields.find((y) => y.key === x.qty)?.type, 'number', `${id}.${x.key}`);
   }
 });
@@ -160,6 +161,14 @@ test('舊資料轉換：collections 拿掉、物品依種類名稱加上 kind、
   assert.equal(tables.collections, undefined);
   assert.deepEqual(tables.settings, old.settings);
   assert.equal(m.migrateTables(tables).tables, tables); // 新版原樣回傳
+});
+
+test('種類名稱：現在的和以前的名稱都對得到（衣服、衣櫃 → clothes）', () => {
+  assert.equal(m.kindByName('衣服'), 'clothes');
+  assert.equal(m.kindByName('衣櫃'), 'clothes');
+  assert.equal(m.kindByName('代購'), 'proxy');
+  assert.equal(m.kindByName('周邊'), undefined);
+  assert.equal(m.kindByName(undefined), undefined);
 });
 
 test('#標籤：抓得到全形井號、到空白或標點為止；切換加上／拿掉', () => {

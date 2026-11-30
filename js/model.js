@@ -1,5 +1,5 @@
 // 收藏的資料規則（沒有畫面，有測試：test/model.test.mjs）。
-// 三種收藏（衣服、書、代購）的欄位寫死在 KINDS；物品的欄位值放在 items.data（JSON，key 是 f1、f2…）。
+// 三種收藏（衣櫃、書、代購）的欄位寫死在 KINDS；物品的欄位值放在 items.data（JSON，key 是 f1、f2…）。
 //
 // 欄位定義：{ key, label, type, options, filter, list, quick, noSum, qty, def }
 //   key     代號（f1、f2…）。舊資料用這個對應，不要改號、不要重用
@@ -26,10 +26,11 @@ export const EMPTY = '（未填）';
 
 const f = (key, label, type, extra = {}) => ({ key, label, type, ...extra });
 
-/** 三種收藏。group_by：用哪一欄分組 */
+/** 三種收藏。name：分頁、標題用的名稱；item：一件物品叫什麼（「新增X」「編輯X」）；group_by：用哪一欄分組；
+ *  oldNames：以前用過的名稱（舊備份、加入檔用名稱對應） */
 export const KINDS = {
   clothes: {
-    name: '衣服', icon: 'shirt', group_by: 'f1',
+    name: '衣櫃', item: '衣物', oldNames: ['衣服'], icon: 'shirt', group_by: 'f1',
     fields: [
       f('f1', '部位', 'choice', { options: ['短袖', '長袖', '外套', '長褲', '短褲', '鞋子'], filter: true, fixed: true, units: { 鞋子: '雙' } }),
       f('f2', '款式', 'choice', { options: [], filter: true, list: true, chips: true }),
@@ -45,7 +46,7 @@ export const KINDS = {
     ],
   },
   books: {
-    name: '書', icon: 'book', group_by: 'f1',
+    name: '書', item: '書', icon: 'book', group_by: 'f1',
     fields: [
       f('f1', '作者／社團', 'text', { list: true }),
       f('f2', '語言', 'choice', { options: ['中文', '日文', '英文'], filter: true, list: true, tones: { 中文: 'ok', 日文: 'warn', 英文: 'info' } }),
@@ -58,7 +59,7 @@ export const KINDS = {
     ],
   },
   proxy: {
-    name: '代購', icon: 'bag', group_by: 'f1',
+    name: '代購', item: '商品', icon: 'bag', group_by: 'f1',
     fields: [
       f('f1', '幫誰買', 'choice', { options: [], filter: true, list: true, chips: true }),
       f('f2', '狀態', 'choice', { options: ['待買', '已買', '缺貨', '已交貨'], filter: true, list: true, quick: true, noSum: ['缺貨'], def: '待買', fixed: true,
@@ -365,16 +366,19 @@ export function optionValues(field, items) {
 
 // ---------------------------------------------------------------- 舊資料（可以自己加種類的那一版）
 
-const KIND_BY_NAME = Object.fromEntries(Object.entries(KINDS).map(([id, k]) => [k.name, id]));
+const KIND_BY_NAME = Object.fromEntries(Object.entries(KINDS).flatMap(([id, k]) => [k.name, ...(k.oldNames ?? [])].map((n) => [n, id])));
+
+/** 種類名稱（現在的或以前用過的，例如「衣服」）→ 種類代號；對不到是 undefined */
+export const kindByName = (name) => KIND_BY_NAME[name];
 
 /**
  * 舊版的資料表 { collections, items(collection_id) } → 新版 { items(kind) }。
- * 種類名稱是衣服、書、代購的物品才留下（其他種類現在沒有頁面）。已經是新版就原樣回傳。
+ * 種類名稱對得到的（衣服／衣櫃、書、代購）物品才留下（其他種類現在沒有頁面）。已經是新版就原樣回傳。
  */
 export function migrateTables(tables) {
   if (!tables || !Array.isArray(tables.collections)) return { tables, dropped: 0 };
   const kindOf = {};
-  for (const c of tables.collections) kindOf[c.id] = KIND_BY_NAME[c.name];
+  for (const c of tables.collections) kindOf[c.id] = kindByName(c.name);
   const items = [];
   let dropped = 0;
   for (const { collection_id: cid, ...i } of tables.items ?? []) {

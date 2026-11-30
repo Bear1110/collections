@@ -809,7 +809,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .narrow-label { display: inline; }
 }
 
-/* ---- 衣服頁：顏色方塊、色系分布、第二排篩選 */
+/* ---- 衣櫃頁：顏色方塊、色系分布、第二排篩選 */
 :where(.tile) { background: var(--bg-input); color: var(--text-secondary); }
 .pt-head.has-tile, .pt-row.has-tile { grid-template-columns: 40px minmax(0, 1fr) 4.5em 6.5em 7.5em; }
 .tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
