@@ -59,13 +59,13 @@ body {
   overflow-x: clip; /* 一個太寬的元素不能讓整頁左右捲 */
 }
 a { color: var(--accent); text-decoration: none; }
-a:hover { color: var(--accent-hover); }
+@media (hover: hover) { a:hover { color: var(--accent-hover); } }
 code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg-secondary); }
 ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+@media (hover: hover) { ::-webkit-scrollbar-thumb:hover { background: var(--border-light); } }
 
 /* --- 上方導覽列 --- */
 #main-nav {
@@ -119,7 +119,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
   padding: 0.5rem 1.1rem;
   white-space: nowrap;
 }
-.tab-btn:hover { color: var(--text-primary); background: var(--accent-subtle); }
+@media (hover: hover) { .tab-btn:hover { color: var(--text-primary); background: var(--accent-subtle); } }
 .tab-btn.active { color: var(--accent); background: var(--accent-subtle); }
 .tab-icon { width: 16px; height: 16px; flex-shrink: 0; }
 
@@ -141,7 +141,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
   cursor: pointer;
   transition: color var(--transition), background var(--transition);
 }
-.sync-pill:hover { background: var(--accent-subtle); }
+@media (hover: hover) { .sync-pill:hover { background: var(--accent-subtle); } }
 .sync-pill svg { width: 22px; height: 22px; flex-shrink: 0; }
 .sync-count { font-weight: 700; font-variant-numeric: tabular-nums; }
 .sync-count:empty { display: none; }
@@ -200,7 +200,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
   box-shadow: var(--shadow);
   transition: border-color var(--transition);
 }
-.card:hover { border-color: var(--border-light); }
+@media (hover: hover) { .card:hover { border-color: var(--border-light); } }
 
 /* 標題列（docs/ui-guidelines.md，test/ui.test.mjs 會檢查）：左邊 h3（會變的狀態放 small.card-meta），右邊只放控制項 */
 .card-header {
@@ -240,7 +240,7 @@ tbody td {
   color: var(--text-primary);
   white-space: nowrap;
 }
-tbody tr:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { tbody tr:hover { background: var(--bg-card-hover); } }
 tbody tr:last-child td { border-bottom: none; }
 tfoot td { padding: 0.75rem; border-top: 2px solid var(--border-color); font-weight: 600; }
 .text-right, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -325,15 +325,15 @@ select option { background: var(--bg-card); color: var(--text-primary); }
   text-decoration: none;
 }
 .btn-primary { background: var(--accent); color: #fff; border: 1px solid transparent; }
-.btn-primary:hover { background: var(--accent-hover); color: #fff; box-shadow: 0 4px 14px rgba(189, 154, 122, 0.35); }
+@media (hover: hover) { .btn-primary:hover { background: var(--accent-hover); color: #fff; box-shadow: 0 4px 14px rgba(189, 154, 122, 0.35); } }
 .btn-outline { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
-.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+@media (hover: hover) { .btn-outline:hover { border-color: var(--accent); color: var(--accent); } }
 /* 紅框：危險動作 */
 .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
-.btn-danger:hover { background: var(--red-bg); }
+@media (hover: hover) { .btn-danger:hover { background: var(--red-bg); } }
 /* 實心紅：只用在「打字確認」後的最後一步 */
 .btn-danger-solid { background: var(--red); color: #fff; border: 1px solid transparent; }
-.btn-danger-solid:hover { filter: brightness(0.9); }
+@media (hover: hover) { .btn-danger-solid:hover { filter: brightness(0.9); } }
 .btn-sm { font-size: 0.82rem; padding: 0.35rem 0.8rem; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn svg { width: 1em; height: 1em; }
@@ -359,7 +359,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
   transition: all 0.2s;
 }
 .chart-type-btn.active { background: var(--accent); color: #fff; }
-.chart-type-btn:hover:not(.active) { color: var(--text-primary); }
+@media (hover: hover) { .chart-type-btn:hover:not(.active) { color: var(--text-primary); } }
 .seg-more { position: relative; display: inline-flex; align-items: center; white-space: nowrap; }
 .seg-more select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .seg-more:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -388,11 +388,13 @@ dialog.modal-overlay[open] { display: flex; }
 dialog.modal-overlay::backdrop { background: transparent; }
 body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 
+.modal:focus { outline: none; } /* focusFirstField 在手機上把焦點放在視窗本身 */
 .modal {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
-  padding: 1.5rem;
+  --modal-pad: 1.5rem; /* --modal-pad：視窗的內距；固定的標題列、儲存列用它貼齊視窗邊緣，改內距只要改這裡 */
+  padding: var(--modal-pad);
   width: 95%;
   max-width: 480px;
   max-height: 90vh;
@@ -416,9 +418,9 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 .modal .form-actions {
   position: sticky;
   z-index: 2;
-  bottom: -1.5rem;
-  margin: 1.25rem -1.5rem -1.5rem;
-  padding: 0.85rem 1.5rem;
+  bottom: calc(-1 * var(--modal-pad));
+  margin: 1.25rem calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));
+  padding: 0.85rem var(--modal-pad);
   background: var(--bg-card);
   border-top: 1px solid var(--border-color);
 }
@@ -436,7 +438,7 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
   transition: color var(--transition);
   line-height: 1;
 }
-.modal-close:hover { color: var(--text-primary); }
+@media (hover: hover) { .modal-close:hover { color: var(--text-primary); } }
 /* 標題列的儲存鈕：只有手機（全螢幕表單）顯示 */
 .modal-header-save { display: none; }
 .modal .form-group { margin-bottom: 0.85rem; }
@@ -556,8 +558,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
     z-index: 1000;
     overflow-y: hidden;
   }
-  .tab-btn, .tab-btn:hover {
-    flex: 1 0 auto;
+  .tab-btn { flex: 1 0 auto;
     flex-direction: column;
     justify-content: center;
     gap: 3px;
@@ -567,7 +568,21 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
     font-size: 0.72rem;
     border-radius: 0;
     border-top: 2px solid transparent;
-    background: none;
+    background: none; }
+  @media (hover: hover) {
+    .tab-btn:hover {
+      flex: 1 0 auto;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 3.25rem;
+      height: var(--tabbar-h);
+      padding: 0 0.35rem;
+      font-size: 0.72rem;
+      border-radius: 0;
+      border-top: 2px solid transparent;
+      background: none;
+    }
   }
   .tab-btn.active { background: var(--accent-subtle); border-top-color: var(--accent); }
   .tab-btn .tab-icon { width: 20px; height: 20px; }
@@ -607,17 +622,18 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
     max-height: none;
     border: none;
     border-radius: 0;
-    padding: calc(1rem + env(safe-area-inset-top)) 1rem 0;
+    --modal-pad: 1rem;
+    padding: calc(var(--modal-pad) + env(safe-area-inset-top)) var(--modal-pad) 0;
     display: flex;
     flex-direction: column;
   }
   .modal > form { flex: 1 0 auto; display: flex; flex-direction: column; }
   .modal-header {
     position: sticky;
-    top: calc(-1rem - env(safe-area-inset-top));
+    top: calc(-1 * var(--modal-pad) - env(safe-area-inset-top));
     z-index: 3;
-    margin: calc(-1rem - env(safe-area-inset-top)) -1rem 1rem;
-    padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.75rem;
+    margin: calc(-1 * var(--modal-pad) - env(safe-area-inset-top)) calc(-1 * var(--modal-pad)) 1rem;
+    padding: calc(0.75rem + env(safe-area-inset-top)) var(--modal-pad) 0.75rem;
     background: var(--bg-card);
     border-bottom: 1px solid var(--border-color);
     gap: 0.75rem;
@@ -628,8 +644,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .modal-footer-save { display: none; }
   .modal .form-actions {
     bottom: 0;
-    margin: auto -1rem 0;
-    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    margin: auto calc(-1 * var(--modal-pad)) 0;
+    padding: 0.75rem var(--modal-pad) calc(0.75rem + env(safe-area-inset-bottom));
     flex-wrap: nowrap;
   }
   .modal .form-actions .btn { flex: 1; justify-content: center; }
@@ -681,13 +697,13 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 @media (hover: hover) { .tag-chip:hover { border-color: var(--accent); } } /* 手機點過會留著 :hover，看起來像選到 */
 .tag-chip .chip-btn { border: none; border-radius: 0; padding-right: 6px; }
 .chip-hide { border: none; background: var(--bg-input); color: var(--text-muted); padding: 0 10px 0 4px; cursor: pointer; font-size: 0.95rem; }
-.chip-hide:hover { color: var(--red); }
+@media (hover: hover) { .chip-hide:hover { color: var(--red); } }
 .closed-list { margin-bottom: 12px; }
 
 /* 選資料表 */
 .sheet-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .sheet-choice { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-primary); cursor: pointer; }
-.sheet-choice:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+@media (hover: hover) { .sheet-choice:hover { border-color: var(--accent); background: var(--bg-card-hover); } }
 .sheet-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: inherit; }
 .sheet-choice .text-muted { font-size: 0.8rem; }
 
@@ -718,7 +734,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .more-menu > summary::-webkit-details-marker { display: none; }
 .more-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; padding: 6px; border: 1px solid var(--border-color); border-radius: var(--radius); background: var(--bg-card); box-shadow: var(--shadow-lg); }
 .more-list button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: none; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
-.more-list button:hover { background: var(--bg-input); }
+@media (hover: hover) { .more-list button:hover { background: var(--bg-input); } }
 
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
 .kpi { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-color); }
@@ -756,7 +772,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .pill { padding: 6px 14px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.92rem; cursor: pointer; }
 .pill span { color: var(--text-muted); font-size: 0.82rem; margin-left: 2px; }
-.pill:hover { border-color: var(--accent); }
+@media (hover: hover) { .pill:hover { border-color: var(--accent); } }
 .pill.active { background: #7A5C45; border-color: #7A5C45; color: #fff; }
 .pill.active span { color: rgba(255, 255, 255, 0.75); }
 
@@ -780,7 +796,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 18px 14px; }
 .pc-foot .legend { margin: 0; }
 .btn-soft { padding: 7px 14px; border: none; border-radius: 10px; background: #F1E4D6; color: #8A6A52; font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
-.btn-soft:hover { background: #EAD8C5; }
+@media (hover: hover) { .btn-soft:hover { background: #EAD8C5; } }
 .pay-done { padding: 7px 14px; border: none; border-radius: 10px; background: var(--green-bg); color: var(--green); font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
 .pc.is-paid .pc-amount b { color: var(--text-secondary); }
 
@@ -791,7 +807,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pt-head span:nth-child(3), .pt-price { text-align: right; }
 .pt-head span:nth-child(4) { text-align: center; }
 .pt-row { border-top: 1px solid #F1EBE2; cursor: pointer; }
-.pt-row:hover { filter: brightness(0.985); }
+@media (hover: hover) { .pt-row:hover { filter: brightness(0.985); } }
 /* 整列上淡淡的狀態色：待買杏色、缺貨乾燥玫瑰 */
 .row-warn { background: color-mix(in srgb, var(--yellow-bg) 35%, white); }
 .row-bad { background: color-mix(in srgb, var(--red-bg) 35%, white); }
@@ -800,7 +816,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pt-sub { color: var(--text-secondary); font-size: 0.85rem; margin-top: 2px; }
 .pt-link { color: var(--text-muted); line-height: 0; vertical-align: -2px; }
 .pt-link svg { width: 14px; height: 14px; }
-.pt-link:hover { color: var(--accent-hover); }
+@media (hover: hover) { .pt-link:hover { color: var(--accent-hover); } }
 .pt-qty, .pt-price { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .narrow-label { display: none; }
 .pt-status { display: flex; justify-content: flex-end; }
@@ -838,12 +854,12 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .swatch-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .swatch-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-card); color: var(--text-secondary); font: inherit; font-size: 0.82rem; cursor: pointer; }
 .swatch-btn i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
-.swatch-btn:hover { border-color: var(--accent); }
+@media (hover: hover) { .swatch-btn:hover { border-color: var(--accent); } }
 .swatch-btn.active { border-color: #7A5C45; color: var(--text-heading); font-weight: 600; }
 .pills-sub { margin: -4px 0 14px; }
 .pills-sub .pill { padding: 3px 12px; font-size: 0.85rem; }
 button.kpi { font: inherit; text-align: left; cursor: pointer; }
-button.kpi:hover { filter: brightness(0.98); }
+@media (hover: hover) { button.kpi:hover { filter: brightness(0.98); } }
 .pc-gap { height: 6px; }
 .link-btn { border: none; background: none; padding: 0; color: var(--accent-hover); font: inherit; cursor: pointer; text-decoration: underline; }
 @media (max-width: 599px) {

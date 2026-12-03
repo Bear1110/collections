@@ -132,11 +132,24 @@ export function toast(message, type = 'success', { action, id, timeout } = {}) {
 }
 
 /** 打開共用的 #modal：放入內容、套圖示與按鈕組、把訊息拉到視窗上面 */
+/**
+ * 開視窗時焦點放哪：有滑鼠的電腦放在第一個欄位（可以直接打字）；手機放在視窗本身，
+ * 不要一打開就跳鍵盤，也不會框住標題列的 ✕ 或「儲存」（它們是第一個能按的東西）。
+ * 要指定某一欄（例如新增時先填金額）就在開完視窗後自己 focus 那一欄。
+ */
+export function focusFirstField(box) {
+  const first = [...box.querySelectorAll('input, textarea, select')].find((el) =>
+    !el.disabled && !['hidden', 'checkbox', 'radio', 'color'].includes(el.type) && el.getClientRects().length);
+  if (first && matchMedia('(hover: hover) and (pointer: fine)').matches) first.focus();
+  else { box.tabIndex = -1; box.focus({ preventScroll: true }); }
+}
+
 export function openModal(html) {
   modal.innerHTML = html;
   applyIcons(modal);
   initSegmented(modal);
   if (!modal.open) modal.showModal();
+  focusFirstField($('.modal', modal));
   raise(document.getElementById('toast-container'));
 }
 export const closeModal = () => modal.close();
@@ -150,23 +163,59 @@ export const modalHeader = (title, saveLabel = '') => `<div class="modal-header"
 
 const SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
 
+/** segmentSelect 的兩種畫法：用 select 有沒有 data-clearable 決定一次，之後各畫各的 */
+const SEG_KINDS = {
+  // 一排按鈕：一定有一個選著；選項多（data-segmented="6"）就把後面的收進「更多 ▾」
+  buttons: {
+    box: 'chart-type-toggle seg-select',
+    clearable: false,
+    render(sel) {
+      const options = [...sel.options];
+      const limit = Number(sel.dataset.segmented) || options.length;
+      const folded = options.length > limit + 1 ? options.slice(limit) : [];
+      const more = sel.dataset.more || '更多';
+      const html = options.slice(0, options.length - folded.length).map((o) => segButton(o, 'chart-type-btn')).join('') +
+        (folded.length ? `<label class="chart-type-btn seg-more"><span></span>
+          <select aria-label="${esc(more)}" data-keep-select><option value="" disabled>${esc(more)}</option>${
+            folded.map((o) => `<option value="${esc(o.value)}">${esc(o.textContent)}</option>`).join('')}</select></label>` : '');
+      return { html, show: options.length > 1 }; // 只有一個選項就沒得選
+    },
+  },
+  // 一顆顆膠囊（data-clearable）：全部看得到、不收合；值是 '' 的選項不畫（預設沒選），再點一次已選的就取消
+  chips: {
+    box: 'filter-chips seg-chips',
+    clearable: true,
+    render(sel) {
+      const options = [...sel.options].filter((o) => o.value);
+      return { html: options.map((o) => segButton(o, 'filter-chip')).join(''), show: options.length > 0 }; // 一個也要畫（可以取消）
+    },
+  },
+};
+
+/** 按鈕文字用 option 的 data-short（完整文字變 tooltip） */
+const segButton = (o, cls) => {
+  const short = o.dataset.short;
+  return `<button type="button" role="radio" class="${cls}" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}>${esc(short || o.textContent)}</button>`;
+};
+
 /**
  * <select data-segmented> 顯示成一排按鈕：選項都看得到、點一下就選。select 本身留著（隱藏）當資料來源，
  * 所以表單、change 事件、程式設定 .value、form.reset() 都照常運作。重建選項後再呼叫一次。
- * 按鈕文字用 option 的 data-short（完整文字變 tooltip）。會變多的清單用 data-segmented="6"：前 6 個是按鈕，其他收進「更多 ▾」。
+ * 會變多的清單用 data-segmented="6"：前 6 個是按鈕，其他收進「更多 ▾」。
+ * 加 data-clearable 就畫成一顆顆膠囊（見 SEG_KINDS）。
  */
 export function segmentSelect(sel) {
-  const chips = 'clearable' in sel.dataset;
+  const kind = SEG_KINDS['clearable' in sel.dataset ? 'chips' : 'buttons'];
   let box = sel._seg;
   if (!box) {
     box = sel._seg = document.createElement('div');
-    box.className = chips ? 'filter-chips seg-chips' : 'chart-type-toggle seg-select';
+    box.className = kind.box;
     box.setAttribute('role', 'radiogroup');
     if (sel.getAttribute('aria-label')) box.setAttribute('aria-label', sel.getAttribute('aria-label'));
     sel.after(box);
     sel.hidden = true;
     const pick = (v) => {
-      if (v === sel.value && chips) v = ''; // 再點一次取消
+      if (v === sel.value && kind.clearable) v = ''; // 再點一次取消
       if (v === sel.value) return;
       sel.value = v;
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -179,17 +228,9 @@ export function segmentSelect(sel) {
       set(v) { SELECT_VALUE.set.call(this, v); syncSegments(this); },
     });
   }
-  const options = [...sel.options].filter((o) => !chips || o.value);
-  const limit = (!chips && Number(sel.dataset.segmented)) || options.length;
-  const folded = options.length > limit + 1 ? options.slice(limit) : [];
-  const more = sel.dataset.more || '更多';
-  box.innerHTML = options.slice(0, options.length - folded.length).map((o) => {
-    const short = o.dataset.short;
-    return `<button type="button" role="radio" class="${chips ? 'filter-chip' : 'chart-type-btn'}" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}>${esc(short || o.textContent)}</button>`;
-  }).join('') + (folded.length ? `<label class="chart-type-btn seg-more"><span></span>
-    <select aria-label="${esc(more)}" data-keep-select><option value="" disabled>${esc(more)}</option>${
-      folded.map((o) => `<option value="${esc(o.value)}">${esc(o.textContent)}</option>`).join('')}</select></label>` : '');
-  box.hidden = options.length < (chips ? 1 : 2); // 膠囊：一個選項也要畫（可以取消）
+  const { html, show } = kind.render(sel);
+  box.innerHTML = html;
+  box.hidden = !show;
   syncSegments(sel);
 }
 
