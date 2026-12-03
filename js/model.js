@@ -27,7 +27,8 @@ export const EMPTY = '（未填）';
 const f = (key, label, type, extra = {}) => ({ key, label, type, ...extra });
 
 /** 三種收藏。name：分頁、標題用的名稱；item：一件物品叫什麼（「新增X」「編輯X」）；group_by：用哪一欄分組；
- *  oldNames：以前用過的名稱（舊備份、加入檔用名稱對應） */
+ *  oldNames：以前用過的名稱（舊備份、加入檔用名稱對應）；
+ *  form：新增／編輯視窗的分區塊［標題, 欄位代號］，照使用者想的順序（名稱在第一塊最上面、備註在最後；表格欄位順序還是看 fields） */
 export const KINDS = {
   clothes: {
     name: '衣櫃', item: '衣物', oldNames: ['衣服'], icon: 'shirt', group_by: 'f1',
@@ -44,6 +45,7 @@ export const KINDS = {
       f('f10', '網址', 'url', { list: true }),
       f('f11', '商品編號', 'text'),
     ],
+    form: [['基本', ['f1', 'f2', 'f3', 'f9']], ['尺寸、顏色', ['f4', 'f5', 'f6']], ['購買', ['f7', 'f8', 'f10', 'f11']]],
   },
   books: {
     name: '書', item: '書', icon: 'book', group_by: 'f1',
@@ -57,6 +59,7 @@ export const KINDS = {
       f('f7', '標籤', 'tags', { list: true }),
       f('f8', '網址', 'url', { list: true }),
     ],
+    form: [['基本', ['f1', 'f2', 'f3', 'f7']], ['購買', ['f4', 'f5', 'f6', 'f8']]],
   },
   proxy: {
     name: '代購', item: '商品', icon: 'bag', group_by: 'f1',
@@ -73,6 +76,7 @@ export const KINDS = {
       f('f9', '台灣價格', 'money', { qty: 'f7', twdOnly: true }),
       f('f10', '網址', 'url', { list: true }),
     ],
+    form: [['基本', ['f1', 'f2']], ['商品', ['f5', 'f6', 'f10']], ['價錢', ['f7', 'f8', 'f9']]],
   },
 };
 

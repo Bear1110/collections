@@ -399,7 +399,32 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
 }
-.modal-wide { max-width: 860px; }
+.modal-wide { max-width: 600px; }
+/* 彈出視窗裡的表單：一欄、由上往下讀；欄位多就用 .form-section 分區塊 */
+.modal .form-grid { grid-template-columns: 1fr; gap: 1rem; }
+.modal .form-group { min-width: 0; }
+.form-section {
+  margin: 0.5rem 0 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+.modal form > .form-section:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+/* 長表單：儲存列固定在視窗底部（手機版只改位置和留白） */
+.modal .form-actions {
+  position: sticky;
+  z-index: 2;
+  bottom: -1.5rem;
+  margin: 1.25rem -1.5rem -1.5rem;
+  padding: 0.85rem 1.5rem;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-color);
+}
+/* 表單裡的選項（<select data-clearable>）：一顆顆膠囊，全部看得到、預設沒選、再點一次取消；樣子同 .chip-btn */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.seg-chips .filter-chip { font: inherit; padding: 7px 14px; }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
 .modal-header h3 { font-size: 1.1rem; color: var(--text-heading); }
 .modal-close {
@@ -602,13 +627,9 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .modal-close { order: -1; }
   .modal-footer-save { display: none; }
   .modal .form-actions {
-    position: sticky;
     bottom: 0;
-    z-index: 2;
     margin: auto -1rem 0;
     padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
-    background: var(--bg-card);
-    border-top: 1px solid var(--border-color);
     flex-wrap: nowrap;
   }
   .modal .form-actions .btn { flex: 1; justify-content: center; }
@@ -653,11 +674,11 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 
 /* 快速按鈕（幫誰買、批次）：和 finance-watcher 收支的標籤按鈕一樣 */
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.chip-btn { padding: 4px 12px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-input); color: var(--text-secondary); font-size: 0.85rem; cursor: pointer; }
-.chip-btn:hover { border-color: var(--accent); }
-.chip-btn.active { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
+.chip-btn, .seg-chips .filter-chip { padding: 4px 12px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-input); color: var(--text-secondary); font-size: 0.85rem; cursor: pointer; }
+@media (hover: hover) { .chip-btn:hover, .seg-chips .filter-chip:hover { border-color: var(--accent); } } /* 手機點過會留著 :hover，看起來像選到 */
+.chip-btn.active, .seg-chips .filter-chip.active { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
 .tag-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 999px; overflow: hidden; }
-.tag-chip:hover { border-color: var(--accent); }
+@media (hover: hover) { .tag-chip:hover { border-color: var(--accent); } } /* 手機點過會留著 :hover，看起來像選到 */
 .tag-chip .chip-btn { border: none; border-radius: 0; padding-right: 6px; }
 .chip-hide { border: none; background: var(--bg-input); color: var(--text-muted); padding: 0 10px 0 4px; cursor: pointer; font-size: 0.95rem; }
 .chip-hide:hover { color: var(--red); }

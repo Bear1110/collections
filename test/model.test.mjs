@@ -264,3 +264,10 @@ test('衣服的「已丟」平常不顯示；篩選狀態時才看得到', () =>
   assert.equal(m.hideByDefault(items, fields, { f9: '已丟' }).items.length, 3);
   assert.ok(!fields.find((x) => x.key === 'f4').list); // 尺寸不在列表上
 });
+
+test('新增／編輯視窗的分區塊：每個欄位剛好出現一次', () => {
+  for (const [id, k] of Object.entries(m.KINDS)) {
+    const inForm = k.form.flatMap(([, keys]) => keys).sort();
+    assert.deepEqual(inForm, k.fields.map((x) => x.key).sort(), id);
+  }
+});

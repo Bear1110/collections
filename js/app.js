@@ -639,7 +639,7 @@ function fieldInput(f, v) {
           <div class="chip-row" data-chips="${f.key}"></div></div>`;
       }
       return `<div class="form-group form-group-wide">${label}
-        <select id="${id}" name="${f.key}" data-segmented="8"><option value="">未填</option>${opts.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+        <select id="${id}" name="${f.key}" data-segmented data-clearable aria-label="${esc(f.label)}"><option value=""></option>${opts.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
         ${f.fixed ? '' : `<input class="input-sm choice-new" name="${f.key}.new" placeholder="${opts.length ? '或輸入新的…' : '輸入…'}" aria-label="${esc(f.label)}（新的選項）">`}</div>`;
     }
     case 'money': {
@@ -711,12 +711,18 @@ function itemModal(kind, id = null, preset = {}) {
   const item = id ? db.get('items', id) : null;
   const data = item ? M.dataOf(item) : preset;
   const note = item?.note ?? preset.__note ?? '';
+  // 一欄由上往下：照 KINDS 的 form 分區塊，名稱在第一塊最上面、備註自己一塊
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const nameInput = `<div class="form-group"><label for="if-name">名稱 *</label><input id="if-name" name="name" value="${esc(item?.name ?? '')}" required autocomplete="off">
+      <p class="form-hint" id="similar"></p></div>`;
+  const sections = k.form.map(([title, keys], i) => `<h4 class="form-section">${esc(title)}</h4>
+    <div class="form-grid">${i ? '' : nameInput}${keys.map((key) => fieldInput(byKey.get(key), data[key])).join('')}</div>`).join('');
   openModal(`<div class="modal modal-wide"><form novalidate>
     ${modalHeader(`${item ? '編輯' : '新增'}${k.item}`, '儲存')}
-    <div class="form-group"><label for="if-name">名稱 *</label><input id="if-name" name="name" value="${esc(item?.name ?? '')}" required autocomplete="off">
-      <p class="form-hint" id="similar"></p></div>
-    <div class="form-grid">${fields.map((f) => fieldInput(f, data[f.key])).join('')}
-      <div class="form-group form-group-wide"><label for="if-note">備註</label><textarea id="if-note" name="note" rows="2">${esc(note)}</textarea>
+    ${sections}
+    <h4 class="form-section">補充</h4>
+    <div class="form-grid">
+      <div class="form-group"><label for="if-note">備註</label><textarea id="if-note" name="note" rows="2">${esc(note)}</textarea>
         ${kind === 'proxy' ? '<p class="form-hint">寫 #批次名稱（例如 #2026楓葉之旅）就會分成一批；也可以按下面的批次。</p><div class="chip-row" data-tag-chips></div>' : ''}</div>
     </div>
     <p class="form-error"></p>

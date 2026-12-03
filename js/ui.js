@@ -156,15 +156,17 @@ const SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype
  * 按鈕文字用 option 的 data-short（完整文字變 tooltip）。會變多的清單用 data-segmented="6"：前 6 個是按鈕，其他收進「更多 ▾」。
  */
 export function segmentSelect(sel) {
+  const chips = 'clearable' in sel.dataset;
   let box = sel._seg;
   if (!box) {
     box = sel._seg = document.createElement('div');
-    box.className = 'chart-type-toggle seg-select';
+    box.className = chips ? 'filter-chips seg-chips' : 'chart-type-toggle seg-select';
     box.setAttribute('role', 'radiogroup');
     if (sel.getAttribute('aria-label')) box.setAttribute('aria-label', sel.getAttribute('aria-label'));
     sel.after(box);
     sel.hidden = true;
     const pick = (v) => {
+      if (v === sel.value && chips) v = ''; // 再點一次取消
       if (v === sel.value) return;
       sel.value = v;
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -177,17 +179,17 @@ export function segmentSelect(sel) {
       set(v) { SELECT_VALUE.set.call(this, v); syncSegments(this); },
     });
   }
-  const options = [...sel.options];
-  const limit = Number(sel.dataset.segmented) || options.length;
+  const options = [...sel.options].filter((o) => !chips || o.value);
+  const limit = (!chips && Number(sel.dataset.segmented)) || options.length;
   const folded = options.length > limit + 1 ? options.slice(limit) : [];
   const more = sel.dataset.more || '更多';
   box.innerHTML = options.slice(0, options.length - folded.length).map((o) => {
     const short = o.dataset.short;
-    return `<button type="button" role="radio" class="chart-type-btn" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}>${esc(short || o.textContent)}</button>`;
+    return `<button type="button" role="radio" class="${chips ? 'filter-chip' : 'chart-type-btn'}" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}>${esc(short || o.textContent)}</button>`;
   }).join('') + (folded.length ? `<label class="chart-type-btn seg-more"><span></span>
     <select aria-label="${esc(more)}" data-keep-select><option value="" disabled>${esc(more)}</option>${
       folded.map((o) => `<option value="${esc(o.value)}">${esc(o.textContent)}</option>`).join('')}</select></label>` : '');
-  box.hidden = options.length < 2;
+  box.hidden = options.length < (chips ? 1 : 2); // 膠囊：一個選項也要畫（可以取消）
   syncSegments(sel);
 }
 
