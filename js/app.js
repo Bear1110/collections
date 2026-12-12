@@ -1056,6 +1056,13 @@ function renderSettings() {
         <label class="btn btn-outline btn-sm">${icon('upload')}匯入…<input type="file" id="import-file" accept=".json,application/json" hidden></label>
       </div>
     </section>
+    ${isStandaloneApp() ? '' : `<section class="card">
+      <div class="card-header"><h3>${icon('download')}加到主畫面</h3></div>
+      <div class="settings-row">
+        <div><b>像 App 一樣開啟</b><p class="form-hint">像 App 一樣從手機主畫面（或電腦桌面）開啟，全螢幕、沒有網址列。資料一樣存在這台裝置和你的試算表。</p></div>
+        <button type="button" class="btn btn-outline btn-sm" data-action="install">${icon('download')}加到主畫面</button>
+      </div>
+    </section>`}
     <section class="card danger-zone">
       <div class="card-header"><h3>${icon('alert')}危險區</h3></div>
       <div class="settings-row">
@@ -1068,6 +1075,43 @@ function renderSettings() {
       </div>
     </section></div>`;
   $('#import-file').onchange = (e) => importBackup(e.target.files[0]);
+}
+
+// 加到主畫面：Chrome / Edge / Android 會先發出 beforeinstallprompt，留著等使用者按按鈕再跳安裝；
+// Safari、Firefox 沒有這個事件，就照裝置顯示步驟。已經從主畫面開啟時不顯示。
+let installPrompt = null;
+const isStandaloneApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOSDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
+window.addEventListener('appinstalled', () => { installPrompt = null; });
+
+/** 不能直接安裝時，照裝置列出的步驟（HTML） */
+function installSteps() {
+  const ua = navigator.userAgent;
+  if (isIOSDevice()) return [`${icon('share')}在 Safari 點下方的「分享」按鈕`, `${icon('add-box')}選「加入主畫面」，再按「新增」`];
+  if (/Android/i.test(ua)) return ['打開瀏覽器右上角的選單（⋮）', '選「安裝應用程式」或「加到主畫面」'];
+  if (/Firefox/i.test(ua)) {
+    const key = /Mac/i.test(navigator.platform) ? '⌘ + D' : 'Ctrl + D';
+    return [`Firefox 電腦版不能安裝網頁 App，可以按 ${key} 加入書籤`, '或改用 Chrome／Edge 開啟再安裝'];
+  }
+  return [`Chrome／Edge：點網址列右邊的「安裝」圖示，或在瀏覽器選單裡找「安裝 ${esc(APP_NAME)}」`, 'Mac 的 Safari：選單列「檔案 › 加入 Dock」'];
+}
+
+async function installApp() {
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null; // 每個事件只能跳一次
+    prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    if (outcome === 'accepted') toast('已加到主畫面');
+    return;
+  }
+  openModal(`<div class="modal"><form novalidate>
+    ${modalHeader('加到主畫面')}
+    <ol class="steps">${installSteps().map((s) => `<li>${s}</li>`).join('')}</ol>
+    <div class="form-actions"><span class="spacer"></span>
+      <button type="button" class="btn btn-primary" data-action="close-modal">知道了</button></div>
+  </form></div>`);
 }
 
 const TABLE_LABEL = { items: '物品' };
@@ -1248,6 +1292,7 @@ const ACTIONS = {
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),
   'close-modal': () => closeModal(),
+  install: () => installApp(),
   'date-mode': (b) => toggleDateMode(b),
   'sync-pill': () => onSyncPillClick(),
   reload: () => location.reload(),
