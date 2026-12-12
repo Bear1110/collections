@@ -24,9 +24,12 @@ export const CURRENCY_SIGN = { TWD: 'NT$', JPY: '¥', USD: 'US$', EUR: '€' };
 
 export const EMPTY = '（未填）';
 
+/** 舊的「書」的 kind 代號：開網站、匯入之後由 migrateBook 轉成收藏（goods）。新資料不要再用 */
+export const OLD_BOOKS = 'books';
+
 const f = (key, label, type, extra = {}) => ({ key, label, type, ...extra });
 
-/** 三種收藏。name：分頁、標題用的名稱；item：一件物品叫什麼（「新增X」「編輯X」）；group_by：用哪一欄分組；
+/** 三種：衣櫃、收藏、代購。name：分頁、標題用的名稱；item：一件物品叫什麼（「新增X」「編輯X」）；group_by：用哪一欄分組；
  *  oldNames：以前用過的名稱（舊備份、加入檔用名稱對應）；
  *  form：新增／編輯視窗的分區塊［標題, 欄位代號］，照使用者想的順序（名稱在第一塊最上面、備註在最後；表格欄位順序還是看 fields） */
 export const KINDS = {
@@ -47,19 +50,24 @@ export const KINDS = {
     ],
     form: [['基本', ['f1', 'f2', 'f3', 'f9']], ['尺寸、顏色', ['f4', 'f5', 'f6']], ['購買', ['f7', 'f8', 'f10', 'f11']]],
   },
-  books: {
-    name: '書', item: '書', icon: 'book', group_by: 'f1',
+  // 收藏：動漫周邊和書（以前的「書」整個併進來，見 migrateBook）。kind 代號是 goods，舊的 books 不要再用
+  goods: {
+    name: '收藏', item: '收藏品', icon: 'star', group_by: 'f1',
     fields: [
-      f('f1', '作者／社團', 'text', { list: true }),
-      f('f2', '語言', 'choice', { options: ['中文', '日文', '英文'], filter: true, list: true, tones: { 中文: 'ok', 日文: 'warn', 英文: 'info' } }),
-      f('f3', '形式', 'choice', { options: ['實體', '電子'], filter: true, list: true, fixed: true }),
-      f('f4', '購買管道', 'choice', { options: [], filter: true }),
-      f('f5', '價格', 'money'),
-      f('f6', '購入', 'date'),
-      f('f7', '標籤', 'tags', { list: true }),
-      f('f8', '網址', 'url', { list: true }),
+      f('f1', '作品', 'choice', { options: [], filter: true, list: true, chips: true }),
+      f('f2', '種類', 'choice', { options: ['模型', '掛軸', '海報', '壓克力', '特典', '書', '其他'], filter: true, list: true, fixed: true, units: { 書: '本' } }),
+      f('f3', '角色', 'choice', { options: [], list: true, chips: true }),
+      f('f4', '社團／廠商', 'choice', { options: [], filter: true, list: true, chips: true }),
+      f('f5', '狀態', 'choice', { options: ['預購中', '已到貨', '想出清', '已出清'], filter: true, list: true, def: '已到貨', fixed: true,
+        hideValues: ['已出清'], quietValues: ['已到貨'], tones: { 預購中: 'info', 想出清: 'warn', 已出清: 'bad' } }),
+      f('f6', '價格', 'money', { list: true }),
+      f('f7', '購入', 'date', { list: true }),
+      f('f8', '購買管道', 'choice', { options: [], filter: true, chips: true }),
+      f('f9', '標籤', 'tags', { list: true }),
+      f('f10', '網址', 'url', { list: true }),
+      f('f11', '商品編號', 'text'),
     ],
-    form: [['基本', ['f1', 'f2', 'f3', 'f7']], ['購買', ['f4', 'f5', 'f6', 'f8']]],
+    form: [['基本', ['f2', 'f1', 'f3', 'f4', 'f5']], ['購買', ['f6', 'f7', 'f8', 'f10', 'f11']], ['其他', ['f9']]],
   },
   proxy: {
     name: '代購', item: '商品', icon: 'bag', group_by: 'f1',
@@ -370,9 +378,12 @@ export function optionValues(field, items) {
 
 // ---------------------------------------------------------------- 舊資料（可以自己加種類的那一版）
 
-const KIND_BY_NAME = Object.fromEntries(Object.entries(KINDS).flatMap(([id, k]) => [k.name, ...(k.oldNames ?? [])].map((n) => [n, id])));
+const KIND_BY_NAME = {
+  ...Object.fromEntries(Object.entries(KINDS).flatMap(([id, k]) => [k.name, ...(k.oldNames ?? [])].map((n) => [n, id]))),
+  書: OLD_BOOKS, // 舊的書：先照舊格式放進來，再由 migrateBook 轉成收藏
+};
 
-/** 種類名稱（現在的或以前用過的，例如「衣服」）→ 種類代號；對不到是 undefined */
+/** 種類名稱（現在的或以前用過的，例如「衣服」）→ 種類代號；對不到是 undefined。「書」是舊的 books，還要用 migrateBook 轉 */
 export const kindByName = (name) => KIND_BY_NAME[name];
 
 /**
@@ -391,6 +402,21 @@ export function migrateTables(tables) {
   const { collections, ...rest } = tables;
   void collections;
   return { tables: { ...rest, items }, dropped };
+}
+
+// ---------------------------------------------------------------- 舊的「書」→ 收藏
+
+/**
+ * 舊的書（作者／社團、語言、形式、購買管道、價格、購入、標籤、網址）→ 收藏裡種類「書」的一件：
+ * 作者／社團 → 社團／廠商；語言、電子書 → 標籤；其他照搬。回傳要寫回的 { kind, data }；不是舊的書回傳 null
+ */
+export function migrateBook(item) {
+  if (item?.kind !== OLD_BOOKS) return null;
+  const d = dataOf(item);
+  const tags = normTags([...normTags(d.f7), d.f2, d.f3 === '電子' ? '電子書' : ''].filter(Boolean));
+  const data = { f2: '書', f4: d.f1, f5: '已到貨', f6: d.f5, f7: d.f6, f8: d.f4, f9: tags.length ? tags : undefined, f10: d.f8 };
+  for (const k of Object.keys(data)) if (data[k] == null || data[k] === '') delete data[k];
+  return { kind: 'goods', data: JSON.stringify(data) };
 }
 
 // ---------------------------------------------------------------- 匯出 CSV

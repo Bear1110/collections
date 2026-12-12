@@ -17,7 +17,7 @@ const CACHE_KEY = `${APP_ID}.cache.v1`;
 // ★ 只能新增、不能改號、不能重複用（使用者改分頁名稱也不會壞，靠的就是這個編號）。
 // defaults：欄位缺值時的預設。文字欄位的 '' 是真的空白，不會被預設值取代。
 export const SCHEMA = {
-  // 所有物品都在這張表，kind 是 clothes／books／proxy（欄位定義寫死在 js/model.js 的 KINDS）；data 是欄位值（JSON 字串）。
+  // 所有物品都在這張表，kind 是 clothes／goods／proxy（舊的 books 開網站時轉成 goods）（欄位定義寫死在 js/model.js 的 KINDS）；data 是欄位值（JSON 字串）。
   // sheetId 3 沿用舊版的 items；2 是舊版的 collections（停用，見 RETIRED_SHEET_IDS）
   items: {
     synced: true, sheetId: 3,

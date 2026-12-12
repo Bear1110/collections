@@ -1,4 +1,4 @@
-// 收藏整理：衣櫃、書、代購三頁（欄位寫死在 js/model.js 的 KINDS）；設定頁（Google 同步、匯出／匯入、危險區）沿用 reze-helper。
+// 收藏整理：衣櫃、收藏、代購三頁（欄位寫死在 js/model.js 的 KINDS）；設定頁（Google 同步、匯出／匯入、危險區）沿用 reze-helper。
 // 資料規則在 js/model.js（有測試），這個檔案只負責畫面。UI 規則見 docs/ui-guidelines.md。
 
 import * as db from './db.js';
@@ -10,7 +10,7 @@ import { $, modal, esc, fmt, toast, info, icon, svgIcon, confirmTyped, openModal
 import { watchForUpdate } from './update.js';
 
 const page = $('#page');
-const state = { tab: 'clothes', search: {}, filters: {} }; // search、filters 依種類（clothes／books／proxy）分開記
+const state = { tab: 'clothes', search: {}, filters: {} }; // search、filters 依種類（clothes／goods／proxy）分開記
 let updateReady = false; // 網站有新版本
 
 const CURRENCY_LABEL = { TWD: '台幣', JPY: '日圓', USD: '美金', EUR: '歐元' };
@@ -36,7 +36,7 @@ function withSeen(kind, fields) {
   return fields.map((f) => (f.type === 'choice' ? { ...f, options: M.optionValues(f, items).map((o) => o.value) } : f));
 }
 
-// ---------------------------------------------------------------- 分頁列（固定：衣櫃、書、代購、設定）
+// ---------------------------------------------------------------- 分頁列（固定：衣櫃、收藏、代購、設定）
 
 function renderNav() {
   const tab = (key, iconName, label) =>
@@ -398,95 +398,108 @@ function renderClothes() {
   wireList('clothes', () => clothesList(parts, f, all.length));
 }
 
-// ================================================================ 書
-// 我的書櫃（標題、總覽、語言分布）→ 依作者／社團一張卡片 → 每本（書背方塊｜書名、管道、標籤｜語言｜形式｜連結）。
-// 作者多的時候卡片預設收起來，整頁就像一份作者索引；搜尋或篩選時自動打開。
+// ================================================================ 收藏
+// 我的收藏（標題、搜尋、總覽）→ 依作品／種類／社團一張卡片（可以切換）→ 每件（種類方塊｜名稱、作品、角色、社團、標籤｜購入｜價格｜狀態）。
+// 「已出清」平常不顯示（在「已出清」篩選裡）；卡片多的時候預設收起來，搜尋或篩選時自動打開。
 
-const B_FIELD = (k) => M.fieldsOf('books').find((x) => x.key === k);
-const B_LANG = B_FIELD('f2');
-const B_FORM = B_FIELD('f3');
-const langTone = (v) => B_LANG.tones[v] ?? 'none'; // 語言 → 書背顏色（KINDS 的 tones）
-const authorOf = (i) => String(M.dataOf(i).f1 ?? '').trim() || M.EMPTY;
-const COLLAPSE_OVER = 6; // 作者超過幾位時，卡片預設收起來
+const G_FIELD = (k) => M.fieldsOf('goods').find((x) => x.key === k);
+const G_TYPE = G_FIELD('f2');
+const G_STATUS = G_FIELD('f5');
+const G_PRICE = G_FIELD('f6');
+/** 分組方式：state.filters.goods.__group（空的＝依作品） */
+const G_GROUPS = { '': ['f1', '作品'], f2: ['f2', '種類'], f4: ['f4', '社團／廠商'] };
+const goodsStatus = (i) => M.dataOf(i).f5 || G_STATUS.def;
+const G_STATUS_FILTER = { '': (s) => s !== '已出清', 預購中: (s) => s === '預購中', 想出清: (s) => s === '想出清', 已出清: (s) => s === '已出清', all: () => true };
+const COLLAPSE_OVER = 6; // 卡片超過幾張時預設收起來
 
-function bookRow(i) {
+/** 一件收藏：種類方塊（書是書背）｜名稱（分組以外的作品、角色、社團、標籤）｜購入｜價格｜狀態 */
+function goodsRow(i, groupKey) {
   const d = M.dataOf(i);
-  const sub = [d.f4, ...M.normTags(d.f7).map((t) => `#${t}`)].filter(Boolean);
-  return `<div class="pt-row has-tile" data-action="edit-item" data-id="${i.id}">
-    <span class="tile book-tile tone-${langTone(d.f2)}">${esc(initial(i.name, ''))}</span>
-    <div class="pt-name"><b>${esc(i.name)}</b>${sub.length ? `<div class="pt-sub">${sub.map(esc).join(' · ')}</div>` : ''}${noteHTML(i.note)}</div>
-    <div class="pt-qty">${d.f2 ? badge(B_LANG, d.f2) : ''}</div>
-    <div class="pt-price">${esc(d.f3 ?? '')}</div>
-    <div class="pt-status">${linkIcon(d.f8, 'btn btn-outline btn-sm btn-icon')}</div>
+  const st = goodsStatus(i);
+  const m = M.normMoney(d.f6);
+  const sub = [...['f1', 'f3', 'f4'].filter((k) => k !== groupKey).map((k) => d[k]), ...M.normTags(d.f9).map((t) => `#${t}`)].filter(Boolean);
+  return `<div class="pt-row has-tile row-${G_STATUS.tones[st] ?? 'none'}" data-action="edit-item" data-id="${i.id}">
+    <span class="tile${d.f2 === '書' ? ' book-tile' : ''}" title="${esc(d.f2 || '沒填種類')}">${esc(initial(d.f2 || i.name, ''))}</span>
+    <div class="pt-name"><b>${esc(i.name)}</b> ${linkIcon(d.f10)}
+      ${sub.length ? `<div class="pt-sub">${sub.map(esc).join(' · ')}</div>` : ''}${noteHTML(i.note)}</div>
+    <div class="pt-qty">${esc(d.f7 ?? '')}</div>
+    <div class="pt-price">${m ? `${CUR_SIGN[m.c]}${fmt(m.a)}` : '<span class="text-muted">—</span>'}</div>
+    <div class="pt-status">${choicePill(G_STATUS, st, i.id)}</div>
   </div>`;
 }
 
-/** 依作者／社團分好（書多的在前、沒填的放最後），每位的語言組成先算好：打字搜尋時不用重算 */
-function bookAuthors(all) {
-  const by = new Map();
-  for (const i of all) { const a = authorOf(i); if (!by.has(a)) by.set(a, []); by.get(a).push(i); }
-  return [...by].map(([who, items]) => ({ who, items, langs: M.countBy(items, B_LANG).filter((x) => x.value !== M.EMPTY).map((x) => `${x.value} ${x.n}`).join(' · ') }))
-    .sort((a, b) => (a.who === M.EMPTY) - (b.who === M.EMPTY) || b.items.length - a.items.length || a.who.localeCompare(b.who, 'zh-Hant'));
+/** 依目前的分組分好（件數多的在前、沒填的放最後），每組的件數、預購、花費先算好：打字搜尋時不用重算 */
+function goodsGroups(all, key) {
+  return M.groupItems(all, G_FIELD(key)).map(({ value, items }) => {
+    const kept = items.filter((i) => goodsStatus(i) !== '已出清');
+    return { value, items, kept: kept.length, pre: kept.filter((i) => goodsStatus(i) === '預購中').length, spent: M.sumTWD(kept, G_PRICE).total };
+  });
 }
 
-function booksList(authors, f, total) {
-  const q = state.search.books ?? '';
-  const fields = M.fieldsOf('books');
-  const ok = (i) => { const d = M.dataOf(i); return (!f.__lang || d.f2 === f.__lang) && (!f.__form || d.f3 === f.__form) && M.itemMatches(i, fields, q); };
-  const filtering = !!(q || f.__lang || f.__form);
+function goodsList(groups, key, f, total) {
+  const q = state.search.goods ?? '';
+  const fields = M.fieldsOf('goods');
+  const byStatus = G_STATUS_FILTER[f.__status ?? ''] ?? G_STATUS_FILTER[''];
+  const ok = (i) => byStatus(goodsStatus(i)) && (!f.__type || M.dataOf(i).f2 === f.__type) && M.itemMatches(i, fields, q);
+  const filtering = !!(q || f.__type || f.__status);
   const opens = f.__open ?? {};
-  const many = authors.length > COLLAPSE_OVER;
-  const cards = authors.map((a) => {
-    const rows = a.items.filter(ok).sort(byName);
+  const many = groups.length > COLLAPSE_OVER;
+  const cards = groups.map((g) => {
+    const rows = g.items.filter(ok).sort(byName);
     if (!rows.length) return '';
+    const u = key === 'f2' ? M.unitOf(G_TYPE, g.value) : '件';
     return groupCard({
-      kind: 'books', key: a.who, name: a.who, opened: filtering || (opens[a.who] ?? !many),
-      meta: a.langs || '沒填語言', amountLabel: '本數', amount: a.items.length,
-      table: `<div class="pt"><div class="pt-head has-tile"><span></span><span>書名</span><span>語言</span><span>形式</span><span></span></div>
-        ${rows.map(bookRow).join('')}</div>`,
+      kind: 'goods', key: g.value, name: g.value, opened: filtering || (opens[g.value] ?? !many),
+      meta: `${g.kept} ${u}${g.pre ? ` · 預購 ${g.pre} ${u}` : ''}`, amountLabel: '花費', amount: `NT$${fmt(g.spent, 0)}`,
+      table: `<div class="pt pt-dated"><div class="pt-head has-tile"><span></span><span>品項</span><span>購入</span><span>價格</span><span>狀態</span></div>
+        ${rows.map((i) => goodsRow(i, key)).join('')}</div>`,
     });
   }).join('');
-  return cards || `<p class="empty-state">${total ? '沒有符合的。換個篩選或關鍵字。' : `書櫃還是空的。按「新增${M.KINDS.books.item}」開始。`}</p>`;
+  return cards || `<p class="empty-state">${total ? '沒有符合的。換個篩選或關鍵字。' : `還沒有收藏。按「新增${M.KINDS.goods.item}」開始。`}</p>`;
 }
 
-function renderBooks() {
-  const f = (state.filters.books ||= {});
-  const all = itemsOf('books');
-  const fields = M.fieldsOf('books');
-  const authors = bookAuthors(all);
-  const named = authors.filter((a) => a.who !== M.EMPTY).length;
-  const langs = M.countBy(all, B_LANG).filter((x) => x.value !== M.EMPTY);
-  const forms = M.countBy(all, B_FORM).filter((x) => x.value !== M.EMPTY);
-  const ebook = forms.find((x) => x.value === '電子')?.n ?? 0;
+function renderGoods() {
+  const f = (state.filters.goods ||= {});
+  const [key, label] = G_GROUPS[f.__group ?? ''] ?? G_GROUPS[''];
+  const all = itemsOf('goods');
+  const fields = M.fieldsOf('goods');
+  const keep = all.filter((i) => goodsStatus(i) !== '已出清');
+  const count = (s) => all.filter((i) => goodsStatus(i) === s).length;
+  const pre = count('預購中');
+  const toss = count('想出清');
+  const gone = all.length - keep.length;
+  const spent = M.sumTWD(keep, G_PRICE);
   const foreign = M.foreignCurrencies(all, fields);
-  const pill = (key, v, label, n) => kindPill('books', f, key, v, label, n);
-  const many = authors.length > COLLAPSE_OVER;
+  const types = M.countBy(keep, G_TYPE).filter((x) => x.value !== M.EMPTY);
+  const groups = goodsGroups(all, key);
+  const named = groups.filter((g) => g.value !== M.EMPTY).length;
+  const many = groups.length > COLLAPSE_OVER;
+  const pill = (k, v, text, n) => kindPill('goods', f, k, v, text, n);
+  const kpiFilter = (status, tone, iconHTML, hint) => `<button type="button" class="kpi kpi-${tone}" data-action="kind-filter" data-kind="goods" data-key="__status" data-v="${f.__status === status ? '' : status}">
+        <span>${status}${iconHTML}</span><b>${count(status)} 件</b><small>${f.__status === status ? '再點一下看全部' : hint}</small></button>`;
   page.innerHTML = `<div class="kind-page">
-    ${pageHead({ kind: 'books', crumb: '我的書櫃', sub: '買之前先搜一下，有沒有已經收過。', foreign: foreign.length })}
-    <div class="book-search"><input class="search-input" id="search" type="search" placeholder="搜尋書名、作者、社團、標籤…" value="${esc(state.search.books ?? '')}" autocomplete="off"></div>
+    ${pageHead({ kind: 'goods', crumb: '我的收藏', sub: '模型、掛軸、海報、壓克力、特典、書都放這裡。買之前先搜一下，有沒有已經收過。', foreign: foreign.length })}
+    <div class="book-search"><input class="search-input" id="search" type="search" placeholder="搜尋名稱、作品、角色、社團、標籤…" value="${esc(state.search.goods ?? '')}" autocomplete="off"></div>
     ${all.length ? `
     <div class="kpis">
-      <div class="kpi"><span>書櫃裡 ${svgIcon('book')}</span><b>${all.length} 本</b></div>
-      <div class="kpi"><span>作者／社團 ${svgIcon('users')}</span><b>${named} 位</b></div>
-      ${langs.slice(0, 2).map((x) => `<button type="button" class="kpi kpi-${langTone(x.value)}" data-action="kind-filter" data-kind="books" data-key="__lang" data-v="${esc(f.__lang === x.value ? '' : x.value)}"><span>${esc(x.value)}</span><b>${x.n} 本</b><small>${f.__lang === x.value ? '再點一下看全部' : '點一下只看這個語言'}</small></button>`).join('')}
-    </div>
-    ${langs.length ? `<div class="progress-card">
-      <div class="progress-top"><b>語言</b><span class="text-muted">${ebook ? `電子書 ${ebook} 本` : ''}</span></div>
-      <div class="stack">${langs.map((x) => `<i class="s-${langTone(x.value)}" style="width:${(x.n / all.length) * 100}%" title="${esc(x.value)} ${x.n} 本"></i>`).join('')}</div>
-      <div class="legend">${langs.map((x) => `<em class="t-${langTone(x.value)}">● ${esc(x.value)} ${x.n}</em>`).join('')}</div>
-    </div>` : ''}` : ''}
-    <div class="list-head"><h2>依作者／社團</h2><span>${named} 位${many ? ` · <button type="button" class="link-btn" data-action="open-all" data-kind="books" data-on="1">全部展開</button> · <button type="button" class="link-btn" data-action="open-all" data-kind="books" data-on="">全部收起</button>` : ''}</span></div>
+      <div class="kpi"><span>收藏中 ${svgIcon('star')}</span><b>${keep.length} 件</b><small>不含已出清</small></div>
+      <div class="kpi kpi-ok"><span>總共花了 ${svgIcon('wallet')}</span><b>NT$${fmt(spent.total, 0)}</b>${spent.missing ? `<small>${spent.missing} 件外幣沒匯率</small>` : '<small>收藏中的</small>'}</div>
+      ${kpiFilter('預購中', 'info', '', '點一下只看還沒到的')}
+      ${kpiFilter('想出清', 'warn', ` ${svgIcon('alert')}`, '點一下只看想出清的')}
+    </div>` : ''}
+    <div class="list-head"><h2>依${esc(label)}</h2><span>${named} 個${many ? ` · <button type="button" class="link-btn" data-action="open-all" data-kind="goods" data-on="1">全部展開</button> · <button type="button" class="link-btn" data-action="open-all" data-kind="goods" data-on="">全部收起</button>` : ''}</span></div>
     <div class="list-tools">
-      <div class="pills">${pill('__lang', '', '全部語言', all.length)}${langs.map((x) => pill('__lang', x.value, x.value, x.n)).join('')}</div>
-      ${forms.length > 1 ? `<div class="pills">${pill('__form', '', '全部')}${forms.map((x) => pill('__form', x.value, x.value, x.n)).join('')}</div>` : ''}
+      <div class="pills">${pill('__type', '', '全部種類', keep.length)}${types.map((x) => pill('__type', x.value, x.value, x.n)).join('')}</div>
+      <div class="pills">${Object.entries(G_GROUPS).map(([v, [, text]]) => pill('__group', v, `依${text}`)).join('')}</div>
     </div>
-    <div id="kind-list">${booksList(authors, f, all.length)}</div>
+    <div class="pills pills-sub">${pill('__status', '', '收藏中')}${pill('__status', '預購中', '預購中', pre)}${pill('__status', '想出清', '想出清', toss)}${pill('__status', '已出清', '已出清', gone)}${pill('__status', 'all', '全部', all.length)}</div>
+    <div id="kind-list">${goodsList(groups, key, f, all.length)}</div>
   </div>`;
-  wireList('books', () => booksList(authors, f, all.length));
+  wireList('goods', () => goodsList(groups, key, f, all.length));
 }
 
 /** 各頁的篩選（state.filters[kind] 的 key）對應到哪個欄位：新增時帶入篩選中的值 */
-const PAGE_FILTER = { clothes: { f1: '__part' }, books: { f2: '__lang', f3: '__form' }, proxy: {} };
+const PAGE_FILTER = { clothes: { f1: '__part' }, goods: { f2: '__type' }, proxy: {} };
 
 /** 新增時先帶入：欄位的預設值（例如狀態＝待買），再用目前的篩選蓋過（篩了批次、幫誰買，新增的就是那一批、那個人） */
 function newItemPreset(kind) {
@@ -1078,12 +1091,18 @@ function renderSettings() {
 }
 
 // 加到主畫面：Chrome / Edge / Android 會先發出 beforeinstallprompt，留著等使用者按按鈕再跳安裝；
-// Safari、Firefox 沒有這個事件，就照裝置顯示步驟。已經從主畫面開啟時不顯示。
+// Safari、Firefox 沒有這個事件，就照裝置顯示步驟。已經從主畫面開啟、或剛從這個分頁裝好時不顯示。
 let installPrompt = null;
-const isStandaloneApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let appInstalled = false; // 從這個分頁裝好了（分頁本身還是瀏覽器模式，standalone 判斷不出來）
+const isStandaloneApp = () => appInstalled || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function markInstalled() {
+  installPrompt = null;
+  appInstalled = true;
+  if (state.tab === 'settings') renderSettings();
+}
 const isIOSDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
-window.addEventListener('appinstalled', () => { installPrompt = null; });
+window.addEventListener('appinstalled', markInstalled);
 
 /** 不能直接安裝時，照裝置列出的步驟（HTML） */
 function installSteps() {
@@ -1103,7 +1122,7 @@ async function installApp() {
     installPrompt = null; // 每個事件只能跳一次
     prompt.prompt();
     const { outcome } = await prompt.userChoice;
-    if (outcome === 'accepted') toast('已加到主畫面');
+    if (outcome === 'accepted') { markInstalled(); toast('已加到主畫面'); }
     return;
   }
   openModal(`<div class="modal"><form novalidate>
@@ -1116,15 +1135,16 @@ async function installApp() {
 
 const TABLE_LABEL = { items: '物品' };
 
-/** 加入檔（tools/convert-csv.mjs 產生）：把物品加進衣櫃／書／代購，原本的資料不動 */
+/** 加入檔（tools/convert-csv.mjs 產生）：把物品加進衣櫃／收藏／代購，原本的資料不動 */
 function importPack(data) {
   // 舊版的加入檔沒有 kind，用種類名稱對應（代購 → proxy、以前的「衣服」→ clothes）
   const kind = data.kind ?? M.kindByName(data.collection?.name);
-  if (!M.KINDS[kind] || !Array.isArray(data.items)) throw new Error('加入檔的格式不對');
-  const name = M.KINDS[kind].name;
+  const target = kind === M.OLD_BOOKS ? 'goods' : kind; // 舊的書照舊格式加進去，migrateOld 再轉成收藏
+  if (!M.KINDS[target] || !Array.isArray(data.items)) throw new Error('加入檔的格式不對');
+  const name = M.KINDS[target].name;
   openModal(`<div class="modal"><form novalidate>
     ${modalHeader(`加入${name}？`, '加入')}
-    <p>會把 <b>${data.items.length} 件</b>加進「${esc(name)}」（目前 ${itemsOf(kind).length} 件）。原本的資料不會被取代。</p>
+    <p>會把 <b>${data.items.length} 件</b>加進「${esc(name)}」（目前 ${itemsOf(target).length} 件）。原本的資料不會被取代。</p>
     <div class="form-actions"><span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
       <button type="submit" class="btn btn-primary modal-footer-save">加入</button>
@@ -1132,9 +1152,9 @@ function importPack(data) {
   $('form', modal).onsubmit = (e) => {
     e.preventDefault();
     const added = data.items.map((i) => db.insert('items', { name: i.name, note: i.note, data: i.data, kind }).id);
-    migrateBatches();
+    migrateOld();
     closeModal();
-    location.hash = `#${kind}`;
+    location.hash = `#${target}`;
     render();
     toast(`已加入 ${added.length} 件`, 'info', {
       timeout: 8000,
@@ -1159,7 +1179,7 @@ async function importBackup(file) {
       confirmLabel: '取代',
       onConfirm() {
         db.replaceAll(data);
-        migrateBatches();
+        migrateOld();
         toast('已匯入');
         render();
       },
@@ -1255,11 +1275,11 @@ function onSyncStatus() {
 
 // ---------------------------------------------------------------- 路由與事件
 
-/** #clothes、#books、#proxy、#settings；其他都到衣櫃 */
-const PAGES = { clothes: renderClothes, books: renderBooks, proxy: renderProxy, settings: renderSettings };
+/** #clothes、#goods、#proxy、#settings；舊的 #books 到收藏，其他都到衣櫃 */
+const PAGES = { clothes: renderClothes, goods: renderGoods, proxy: renderProxy, settings: renderSettings };
 
 function render() {
-  const t = location.hash.slice(1);
+  const t = location.hash.slice(1) === M.OLD_BOOKS ? 'goods' : location.hash.slice(1);
   state.tab = PAGES[t] ? t : 'clothes';
   renderNav();
   PAGES[state.tab]();
@@ -1318,10 +1338,11 @@ document.addEventListener('keydown', (e) => {
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });
 window.addEventListener('hashchange', render);
-window.appRefresh = () => { if (!modal.open) render(); }; // 同步拉到別台裝置的修改後重畫
+window.appRefresh = () => { migrateOld(); if (!modal.open) render(); }; // 同步拉到別台裝置的修改後重畫（別台舊版記的書也轉成收藏）
 
-/** 代購舊版的「批次」欄 → 備註的 #標籤（開網站、匯入之後跑；只看代購） */
-function migrateBatches() {
+/** 舊格式的資料轉成新版（開網站、匯入、同步之後跑）：舊的書 → 收藏；代購舊版的「批次」欄 → 備註的 #標籤 */
+function migrateOld() {
+  for (const i of itemsOf(M.OLD_BOOKS)) db.update('items', i.id, M.migrateBook(i));
   for (const i of itemsOf('proxy')) { const r = M.migrateBatch(i); if (r) db.update('items', i.id, r); }
   const { paidKeys, changes } = M.migratePaid(itemsOf('proxy'));
   if (paidKeys.length) setSettingList(PAID_KEY, [...new Set([...settingList(PAID_KEY), ...paidKeys])]);
@@ -1348,7 +1369,7 @@ applyIcons();
 initTapTips();
 migrateLocal();
 db.load();
-migrateBatches();
+migrateOld();
 loadFilters();
 render();
 sync.onStatus(onSyncStatus);

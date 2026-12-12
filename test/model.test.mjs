@@ -122,7 +122,7 @@ test('存物品：依型別整理、空的不存、日期看不懂報錯', () =>
   assert.equal(row.name, '假零食');
   assert.deepEqual(JSON.parse(row.data), { f1: '甲', f7: 3, f8: { a: 1000, c: 'JPY', r: 0.2 } });
   assert.throws(() => m.buildItem('clothes', { name: 'x', f8: '去年' }), /購入/);
-  assert.throws(() => m.buildItem('books', { name: '  ' }), /名稱/);
+  assert.throws(() => m.buildItem('goods', { name: '  ' }), /名稱/);
 });
 
 test('單選的選項：寫死的基本選項＋物品上出現過的值', () => {
@@ -169,6 +169,20 @@ test('種類名稱：現在的和以前的名稱都對得到（衣服、衣櫃 �
   assert.equal(m.kindByName('代購'), 'proxy');
   assert.equal(m.kindByName('周邊'), undefined);
   assert.equal(m.kindByName(undefined), undefined);
+  assert.equal(m.kindByName('收藏'), 'goods');
+  assert.equal(m.kindByName('書'), m.OLD_BOOKS); // 舊的書先照舊格式放進來，再用 migrateBook 轉
+});
+
+test('舊的書 → 收藏：作者到社團／廠商、語言和電子書變標籤，其他照搬', () => {
+  const book = { ...item('假書甲', { f1: '假社團', f2: '日文', f3: '電子', f4: '假書店', f5: { a: 880, c: 'JPY', r: 0.22 }, f6: '2024-05', f7: ['合本'], f8: 'https://example.com/a' }), kind: 'books' };
+  const r = m.migrateBook(book);
+  assert.equal(r.kind, 'goods');
+  assert.deepEqual(JSON.parse(r.data), {
+    f2: '書', f4: '假社團', f5: '已到貨', f6: { a: 880, c: 'JPY', r: 0.22 }, f7: '2024-05', f8: '假書店', f9: ['合本', '日文', '電子書'], f10: 'https://example.com/a',
+  });
+  // 只填作者和語言的：沒填的欄位不寫進去
+  assert.deepEqual(JSON.parse(m.migrateBook({ ...item('假書乙', { f1: '某人', f2: '中文' }), kind: 'books' }).data), { f2: '書', f4: '某人', f5: '已到貨', f9: ['中文'] });
+  assert.equal(m.migrateBook(item('不是書')), null);
 });
 
 test('#標籤：抓得到全形井號、到空白或標點為止；切換加上／拿掉', () => {
