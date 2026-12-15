@@ -7,6 +7,7 @@ import * as M from './model.js';
 import { APP_ID, APP_NAME, CLIENT_ID } from './config.js';
 import { $, modal, esc, fmt, toast, info, icon, svgIcon, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile } from './ui.js';
+import { initTabbar } from './tabbar.js';
 import { watchForUpdate } from './update.js';
 
 const page = $('#page');
@@ -1367,6 +1368,7 @@ document.title = APP_NAME;
 $('#brand-name').textContent = APP_NAME;
 applyIcons();
 initTapTips();
+initTabbar(); // 手機底部分頁列：往下滑縮成小圓（在 hashchange 之後註冊）
 migrateLocal();
 db.load();
 migrateOld();
