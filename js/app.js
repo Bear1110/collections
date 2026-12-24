@@ -1316,7 +1316,7 @@ const ACTIONS = {
   install: () => installApp(),
   'date-mode': (b) => toggleDateMode(b),
   'sync-pill': () => onSyncPillClick(),
-  reload: () => location.reload(),
+  reload: () => { db.saveNow(); location.reload(); },
   'sign-in': () => signIn(), // 必須在點擊事件中同步呼叫（會開 Google 彈窗）
   'choose-sheet': () => chooseSheet(),
   'sign-out': () => signOut(),
@@ -1376,5 +1376,5 @@ loadFilters();
 render();
 sync.onStatus(onSyncStatus);
 sync.initSync();
-watchForUpdate(() => { updateReady = true; drawBanner(); });
+watchForUpdate({ ask: () => { updateReady = true; drawBanner(); }, save: db.saveNow });
 db.onChange(() => { drawBanner(); renderSyncPill(); });
