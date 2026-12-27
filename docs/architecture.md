@@ -1,6 +1,6 @@
 # 架構
 
-純前端、沒有後端、沒有 build。瀏覽器直接載入 ES modules。
+純前端、沒有後端。本機直接載入 ES modules，不用 build；發布時才合併成一個檔（`tools/build.mjs`）。
 
 ```
 index.html            導覽列、CSP、#page（畫面）、#modal（共用的 <dialog>）、#toast-container

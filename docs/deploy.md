@@ -1,6 +1,6 @@
 # 部署
 
-純靜態檔案（沒有 build），任何靜態主機都能放。用過兩種：
+純靜態檔案（本機不用 build，發布前才合併壓縮），任何靜態主機都能放。用過兩種：
 
 | | GitHub Pages | Cloudflare Workers ＋ Access |
 | --- | --- | --- |
@@ -23,23 +23,9 @@
 
 ## A. GitHub Pages
 
-1. repo → Settings → Pages → Source：**Deploy from a branch**，Branch：`main`，資料夾 `/ (root)`。
-2. 等一兩分鐘，網址是 `https://<帳號>.github.io/<repo>/`。
+1. repo → Settings → Pages → Source：**GitHub Actions**。
+2. push 到 `main`，`.github/workflows/site.yml` 會跑測試、建置（`tools/build.mjs` 合併壓縮到 `dist/`）、發布。網址是 `https://<帳號>.github.io/<repo>/`。
 3. GCP 授權來源填 `https://<帳號>.github.io`（不含 repo 路徑、不含結尾斜線）。
-4. （選用）`.github/workflows/test.yml` 每次 push 跑 `node --test`（公開 repo 的 Actions 免費）：
-
-```yaml
-name: Tests
-on: { push: { branches: [main] }, pull_request: {} }
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22 }
-      - run: node --test
-```
 
 公開 repo 的注意事項：README 要不要寫、寫什麼自己決定；**不想被找到就不要放 README 和說明文字**（color-picker 的做法：說明放 `NOTES.md`，gitignore 只留本機）。
 

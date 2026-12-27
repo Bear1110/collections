@@ -17,6 +17,11 @@
 - 金額存 `{ a: 原幣金額, c: 幣別, r: 匯率 }`，台幣由 `moneyTWD` 算；各幣別上次用的匯率存在 settings `rate.<幣別>`。
 - `tools/convert-csv.mjs`：一次性把舊試算表的 CSV 轉成備份檔／加入檔（測試 `test/convert.test.mjs`）。
 
+## 發布
+
+- 推到 `main` 後 GitHub Actions（`.github/workflows/site.yml`）會跑測試、用 `tools/build.mjs` 合併壓縮、發布到 GitHub Pages；測試沒過就不發布。
+- 本機直接開原始檔，不用先建置；`node --test` 前要先 `npm ci`（只有 esbuild）。
+
 ## 一定要遵守
 
 - 用繁體中文、白話；UI 照 `docs/ui-guidelines.md`；改完 `node --test` 全過，UI 改了跑 `tools/shot.mjs` 看電腦＋手機截圖。

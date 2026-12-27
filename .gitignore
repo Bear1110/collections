@@ -3,6 +3,9 @@ Thumbs.db
 node_modules/
 .vscode/
 
+# tools/build.mjs 的輸出
+dist/
+
 # 真實資料、備份、匯出：機密，絕不 commit
 REALDATA/
 *-backup*.json
