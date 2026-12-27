@@ -38,6 +38,29 @@ test('同步合併：試算表的內容＋這台裝置的修改（以列為單�
   assert.ok(m.localChanged); // 本機多了「別台新增」
 });
 
+test('同步途中關掉頁面：拿走的修改還是待同步；寫完才清掉', () => {
+  const store = new Map();
+  globalThis.window = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
+  try {
+    db._reset({ items: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }] });
+    db.update('items', 1, { name: 'A2' });
+    db.update('items', 2, { name: 'B2' });
+    db.takePending();
+    db.remove('items', 2); // 同步開始後才刪的
+    db.saveNow();
+    db.load(); // 試算表還沒寫完，頁面就重新打開
+    const taken = db.takePending().items;
+    assert.deepEqual([[...taken.up], [...taken.del]], [['1'], ['2']]);
+    db.settlePending();
+    db.saveNow();
+    db.load();
+    assert.equal(db.hasPending(), false);
+  } finally {
+    delete globalThis.window;
+    db._reset({});
+  }
+});
+
 test('備份：匯出再匯入整個取代，格式不對拒絕', () => {
   db._reset({ items: [{ id: 1, name: 'A' }] });
   const backup = JSON.parse(JSON.stringify(db.exportAll()));
