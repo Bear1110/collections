@@ -9,8 +9,10 @@
 - `js/model.js`：資料規則（金額換算、日期、網址、篩選、分組、合計、整批改匯率、舊資料轉換）。**改規則一定補 `test/model.test.mjs`。**
 - 手機（< 600px）的物品列表是卡片（`itemCards`），不是 reze-helper 準則的「表格左右滑」：每列有直接改的下拉、欄位多，表格在手機上看不到。表格和卡片共用 `listHTML`（分組、空白訊息），只畫用得到的那一種。
 - `js/app.js`：只負責畫面。路由 `#clothes`、`#goods`（舊的 `#books` 也到這）、`#proxy`、`#settings`，分頁列固定。
-- `js/db.js` 的 `SCHEMA`：`items`（kind、name、data JSON、note）和 `settings`。舊版的 `collections` 表已停用（sheetId 2 退休），
-  開網站時 `migrateLocal()` 會把舊的本機資料轉成新版；匯入舊版備份也會轉。
+- 資料表在 `js/config.js` 的 `TABLES`：`items`（kind、name、data JSON、note）和 `settings`。舊版的 `collections` 表已停用（sheetId 2 退休），
+  開網站時 `js/legacy.js` 的 `migrateLocal()`（在 `db.load()` 之前）會把舊的本機資料轉成新版；匯入舊版備份也會轉。舊資料的相容測試在 `test/legacy.test.mjs`。
+- 共用檔（`js/db.js`、`js/ui.js`、`js/cloud/*`、`css/style.css`、共用測試、`tools/build.mjs` 等）從 reze-helper 用 `tools/sync.mjs` 同步過來，**不要在這裡改**（`test/reze.test.mjs` 會擋）；
+  網站自己的：`js/config.js`、`css/site.css`（顏色 token 和網站元件；色塊上的字的對比在 `test/colors.test.mjs`）、`js/app.js`、`js/model.js`、`js/legacy.js`、`sw.js`、`index.html`。
 - 單選欄位：`fixed` 只能選；`chips` 是最近用過的快速按鈕（✕ 隱藏的記在 settings `hidden.<kind>.<key>`）；其他的選項＝寫死的基本選項＋物品上出現過的值。
 - 代購的批次是備註裡的 #標籤；結清的批次記在 settings `closed.proxy`。
 - 同步：共用的 only-for-me 用戶端、`SHEET_MODE: 'pick'`（自己選表），見 `docs/cloud-sync.md`。
@@ -20,6 +22,7 @@
 ## 發布
 
 - 推到 `main` 後 GitHub Actions（`.github/workflows/site.yml`）會跑測試、用 `tools/build.mjs` 合併壓縮、發布到 GitHub Pages；測試沒過就不發布。
+- 發布的頁面有 `data-build`，共用的 `js/update.js` 會註冊 `sw.js`（打開先用裝置上存好的、新版在背景裝好再換）：頁面多載入新的 js／css 要加進 `sw.js` 的 `SHELL`（`test/build.test.mjs` 會擋）。
 - 本機直接開原始檔，不用先建置；`node --test` 前要先 `npm ci`（只有 esbuild）。
 
 ## 一定要遵守

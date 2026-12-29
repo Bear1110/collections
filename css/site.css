@@ -1,0 +1,291 @@
+/* 收藏整理自己的樣式。css/style.css 是 reze-helper 共用的（tools/sync.mjs 同步過來），不要改它：
+   要換顏色就在這裡的 :root 蓋過 token，要加樣式就寫在這裡。載入順序在 style.css 後面。
+   顏色只寫在 :root（test/contrast.test.mjs 會擋寫死在別處的色碼，也會檢查文字對比；
+   網站自己的顏色組合（色塊上的字）在 test/colors.test.mjs）。 */
+
+:root {
+  /* Warm Minimalism（日系暖色極簡）：奶油白底、白卡片、奶茶棕主色；狀態用鼠尾草綠／杏色／乾燥玫瑰。
+     2026-12 改用 reze-helper 共用樣式時加深字色和主色，文字在各層底色上都 ≥ 4.5:1（docs/ux-review.md 亮色 Warm Minimal 的做法） */
+  --bg-primary: #FAF7F2;      /* 奶油白：頁面背景 */
+  --bg-secondary: #F4EEE5;    /* 導覽列 */
+  --bg-card: #FFFFFF;         /* 純白：卡片 */
+  --bg-card-hover: #FBF7F1;
+  --bg-input: #F7F2EA;
+  --border-color: #ECE4D8;
+  --border-light: #E0D5C6;
+  --divider: var(--border-color); /* 列與列之間 */
+
+  --text-primary: #3F3631;
+  --text-secondary: #6B5D50;
+  --text-muted: #776A5D;
+  --text-heading: #2F2723;
+
+  --accent: #85634A;          /* 奶茶棕（加深）：主要按鈕、連結 */
+  --accent-hover: #6F5240;
+  --on-accent: #FFFFFF;
+  --accent-fill: var(--accent);
+  --accent-fill-hover: var(--accent-hover);
+  --on-accent-fill: var(--on-accent);
+  --accent-tint: var(--accent);
+  --accent-tint-hover: var(--accent-hover);
+  --accent-on-tint: var(--on-accent);
+  --accent-subtle: #F3ECE3;
+  --accent-shadow: #E3D3C2;
+  --overlay: #3C2D2359;       /* 視窗後面的暗底：暖棕、35% */
+
+  --green: #4A6543;           /* 字色；底色是鼠尾草綠 */
+  --green-bg: #DFE9D8;
+  --red: #9A4646;             /* 字色；底色是乾燥玫瑰 */
+  --red-bg: #F0DADA;
+  --yellow: #A0702F;          /* 杏色的線、圓點 */
+  --yellow-ink: #7F5A1C;      /* 杏色的字 */
+  --yellow-bg: #F6E6CB;
+  --info: #6E5A47;            /* 已交貨、預購中 */
+  --info-bg: #EDE3D7;
+
+  /* 網站自己的元件 */
+  --pill-active: #7A5C45;     /* 選著的篩選膠囊（白字） */
+  --avatar-bg: #EFE3D6;       /* 朋友、部位的頭像 */
+  --soft-bg: #F1E4D6;         /* 「標記已收款」按鈕 */
+  --soft-bg-hover: #EAD8C5;
+  --soft-ink: var(--accent-hover);
+  --row-head: #F7F3EC;        /* 商品表的表頭列 */
+  --bar-track: #F1E9DF;
+  --bar-ok: #8FAE85;          /* 進度條：已買、待買、缺貨、已交貨 */
+  --bar-warn: #E8BE78;
+  --bar-bad: #D9A09A;
+  --bar-info: #B9A58E;
+  --tile-edge: #0000000F;     /* 顏色方塊的細邊（6%） */
+  --swatch-edge: #0000001A;
+  --spine: #00000014;         /* 書背 */
+
+  /* 衣服的色系方塊（app.js 的 SWATCH） */
+  --swatch-black: #2F2A28;
+  --swatch-white: #FBFAF6;
+  --swatch-gray: #A8A39D;
+  --swatch-blue: #5B7BA6;
+  --swatch-green: #7E9A6E;
+  --swatch-brown: #8B6A4F;
+  --swatch-beige: #D9C9AE;
+  --swatch-red: #B85450;
+  --swatch-orange: #D98E4A;
+  --swatch-yellow: #E2C25C;
+  --swatch-purple: #8C7AA8;
+  --swatch-pink: #E3A9B2;
+  --swatch-denim: #4F6D8F;
+  --swatch-multi: linear-gradient(135deg, #D98E4A, #E2C25C 35%, #7E9A6E 65%, #5B7BA6);
+
+  --shadow: 0 2px 10px #785F4614;
+  --shadow-lg: 0 8px 28px #785F4629;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  color-scheme: light;
+}
+
+/* 表單：第一個區塊上面不畫線；欄位可以縮到比內容窄（金額＋幣別那列） */
+.modal form > .form-section:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+.modal .form-group { min-width: 0; }
+
+/* 物品列表 */
+.item-note { margin-top: 4px; padding: 2px 0 2px 8px; border-left: 2px solid var(--yellow); color: var(--text-primary); font-size: 0.82rem; line-height: 1.5; max-width: 32em; overflow-wrap: anywhere; }
+.note-tag { color: var(--accent); }
+
+/* 物品表單 */
+.money-input { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.money-input > input { width: 9em; }
+.money-input .seg-select { flex-shrink: 0; }
+.rate-input { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 0.85rem; }
+.rate-input input { width: 7em; }
+.form-group .choice-new { margin-top: 6px; max-width: 14em; }
+#similar:empty { display: none; }
+
+/* 快速按鈕（幫誰買、批次）：和表單裡的膠囊（.seg-chips .filter-chip）長得一樣 */
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-btn { padding: 7px 14px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-input); color: var(--text-secondary); font: inherit; font-size: 0.85rem; cursor: pointer; }
+@media (hover: hover) { .chip-btn:hover { border-color: var(--accent); } } /* 手機點過會留著 :hover，看起來像選到 */
+.chip-btn.active { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent-hover); font-weight: 600; }
+.tag-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 999px; overflow: hidden; }
+@media (hover: hover) { .tag-chip:hover { border-color: var(--accent); } }
+.tag-chip .chip-btn { border: none; border-radius: 0; padding-right: 6px; }
+.chip-hide { border: none; background: var(--bg-input); color: var(--text-muted); padding: 0 12px 0 6px; cursor: pointer; font-size: 0.95rem; }
+@media (hover: hover) { .chip-hide:hover { color: var(--red); } }
+.closed-list { margin-bottom: 12px; }
+
+/* 顏色色塊（狀態、收款）：不用讀字就看得出來 */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; line-height: 1.6; border: 1px solid transparent; }
+.tone-ok { color: var(--green); background: var(--green-bg); }
+.tone-warn { color: var(--yellow-ink); background: var(--yellow-bg); }
+.tone-bad { color: var(--red); background: var(--red-bg); }
+.tone-info { color: var(--info); background: var(--info-bg); }
+.tone-none { color: var(--text-muted); background: var(--bg-input); border-color: var(--border-color); }
+
+/* ============================================================
+   三頁共用的頁首、總覽、清單（日系暖色、像購物清單，不像後台）
+   ============================================================ */
+.kind-page { max-width: 1040px; margin: 0 auto; }
+.trip-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 4px 2px 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border-color); }
+.crumb { color: var(--text-secondary); font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+.trip-head h1 { font-size: 1.9rem; color: var(--text-heading); letter-spacing: 0.02em; line-height: 1.3; margin: 2px 0; }
+.trip-sub { color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.trip-switch { position: relative; display: inline-flex; align-items: center; gap: 2px; color: var(--accent-hover); font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+.trip-switch svg { width: 14px; height: 14px; transform: rotate(90deg); }
+.trip-switch select { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.trip-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; font-size: 1.1rem; line-height: 1; padding: 0.4rem 0.6rem; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; padding: 6px; border: 1px solid var(--border-color); border-radius: var(--radius); background: var(--bg-card); box-shadow: var(--shadow-lg); }
+.more-list button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: none; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .more-list button:hover { background: var(--bg-input); } }
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.kpi { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-color); }
+.kpi > span { display: flex; justify-content: space-between; align-items: center; color: var(--text-secondary); font-size: 0.88rem; }
+.kpi > span svg { width: 20px; height: 20px; }
+.kpi b { font-size: 1.75rem; font-weight: 700; color: var(--text-heading); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.kpi small { color: var(--text-secondary); font-size: 0.78rem; }
+.kpi-warn { background: var(--yellow-bg); border-color: transparent; }
+.kpi-warn > span, .kpi-warn b { color: var(--yellow-ink); }
+.kpi-ok { background: var(--green-bg); border-color: transparent; }
+.kpi-ok > span, .kpi-ok b { color: var(--green); }
+.kpi-bad { background: var(--red-bg); border-color: transparent; }
+.kpi-bad > span, .kpi-bad b { color: var(--red); }
+.kpi-info { background: var(--info-bg); border-color: transparent; }
+.kpi-info > span, .kpi-info b { color: var(--info); }
+button.kpi { font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { button.kpi:hover { filter: brightness(0.98); } }
+
+.progress-card { padding: 16px 18px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-color); margin-bottom: 26px; }
+.progress-top { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.progress-top b { color: var(--text-heading); font-size: 1.05rem; }
+.progress-top span { color: var(--green); font-weight: 700; font-size: 1.05rem; }
+.stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--bg-input); }
+.stack i { display: block; height: 100%; }
+.s-ok { background: var(--bar-ok); }
+.s-warn { background: var(--bar-warn); }
+.s-bad { background: var(--bar-bad); }
+.s-info { background: var(--bar-info); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 0.82rem; }
+.legend em { font-style: normal; }
+.t-ok { color: var(--green); }
+.t-warn { color: var(--yellow-ink); }
+.t-bad { color: var(--red); }
+.t-info { color: var(--info); }
+
+.list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.list-head h2 { font-size: 1.3rem; color: var(--text-heading); }
+.list-head span { color: var(--text-secondary); }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.list-tools .search-input { margin: 0; max-width: 260px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { padding: 6px 14px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.92rem; cursor: pointer; }
+.pill span { color: var(--text-muted); font-size: 0.82rem; margin-left: 2px; }
+@media (hover: hover) { .pill:hover { border-color: var(--accent); } }
+.pill.active { background: var(--pill-active); border-color: var(--pill-active); color: var(--on-accent); }
+.pill.active span { color: inherit; opacity: 0.8; }
+.pills-sub { margin: -4px 0 14px; }
+.pills-sub .pill { padding: 3px 12px; font-size: 0.85rem; }
+.link-btn { border: none; background: none; padding: 0; color: var(--accent-hover); font: inherit; cursor: pointer; text-decoration: underline; }
+
+/* 可收合的卡片（朋友、部位、作品） */
+.pc { margin-bottom: 14px; border: 1px solid var(--border-color); border-radius: 18px; background: var(--bg-card); overflow: hidden; }
+.pc-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px 10px; cursor: pointer; }
+.avatar { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--avatar-bg); color: var(--soft-ink); font-weight: 700; font-size: 1.1rem; }
+.pc-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pc-name b { font-size: 1.2rem; color: var(--text-heading); overflow-wrap: anywhere; }
+.pc-name span { color: var(--text-secondary); font-size: 0.88rem; }
+.pc-amount { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.pc-amount span { color: var(--text-secondary); font-size: 0.85rem; }
+.pc-amount b { font-size: 1.6rem; color: var(--text-heading); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.pc-amount small { color: var(--text-muted); font-size: 0.75rem; }
+.pc-chev { color: var(--text-secondary); line-height: 0; transition: transform var(--transition); }
+.pc-chev svg { width: 18px; height: 18px; }
+.pc:not(.is-collapsed) .pc-chev { transform: rotate(-90deg); }
+.pc.is-collapsed .pc-chev { transform: rotate(90deg); }
+.pc-bar { height: 8px; margin: 0 18px; border-radius: 999px; background: var(--bar-track); overflow: hidden; }
+.pc-bar i { display: block; height: 100%; border-radius: 999px; background: var(--bar-ok); }
+.pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 18px 14px; }
+.pc-foot .legend { margin: 0; }
+.pc-gap { height: 6px; }
+.btn-soft { padding: 7px 14px; border: none; border-radius: 10px; background: var(--soft-bg); color: var(--soft-ink); font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+@media (hover: hover) { .btn-soft:hover { background: var(--soft-bg-hover); } }
+.pay-done { padding: 7px 14px; border: none; border-radius: 10px; background: var(--green-bg); color: var(--green); font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+.pc.is-paid .pc-amount b { color: var(--text-secondary); }
+
+/* 物品表（div 排的格子，不是 <table>）：整列依狀態上底色（待買杏色、缺貨乾燥玫瑰） */
+.pt-head, .pt-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.5em 6.5em 7.5em; align-items: center; gap: 10px; padding: 12px 18px; }
+.pt-head { background: var(--row-head); color: var(--text-secondary); font-size: 0.88rem; padding-top: 9px; padding-bottom: 9px; }
+.pt-head span:nth-child(2), .pt-qty { text-align: center; }
+.pt-head span:nth-child(3), .pt-price { text-align: right; }
+.pt-head span:nth-child(4) { text-align: center; }
+.pt-row { border-top: 1px solid var(--divider); cursor: pointer; }
+@media (hover: hover) { .pt-row:hover { filter: brightness(0.985); } }
+.row-warn { background: color-mix(in srgb, var(--yellow-bg) 35%, var(--bg-card)); }
+.row-bad { background: color-mix(in srgb, var(--red-bg) 35%, var(--bg-card)); }
+.row-bad .pt-name b, .row-bad .pt-price { color: var(--text-muted); }
+.pt-name b { color: var(--text-heading); font-weight: 600; overflow-wrap: anywhere; }
+.pt-sub { color: var(--text-secondary); font-size: 0.85rem; margin-top: 2px; }
+.pt-link { color: var(--text-muted); line-height: 0; vertical-align: -2px; }
+.pt-link svg { width: 14px; height: 14px; }
+@media (hover: hover) { .pt-link:hover { color: var(--accent-hover); } }
+.pt-qty, .pt-price { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.narrow-label { display: none; }
+.pt-status { display: flex; justify-content: flex-end; }
+/* 色塊上蓋一個透明的原生下拉：點色塊就跳選單 */
+.pill-select { position: relative; display: inline-flex; justify-content: center; min-width: 6.5em; padding: 7px 10px; border-radius: 10px; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+.pill-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.pill-select:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 衣櫃：顏色方塊、色系分布 */
+:where(.tile) { background: var(--bg-input); color: var(--text-secondary); }
+.pt-head.has-tile, .pt-row.has-tile { grid-template-columns: 40px minmax(0, 1fr) 4.5em 6.5em 7.5em; }
+/* 收藏的第三欄是購入日期（2026-11-20），要寬一點才不會斷行 */
+@media (min-width: 600px) { .pt-dated .pt-head.has-tile, .pt-dated .pt-row.has-tile { grid-template-columns: 40px minmax(0, 1fr) 6.5em 6.5em 7.5em; } }
+.tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--tile-edge); }
+.tile-light { box-shadow: inset 0 0 0 1px var(--border-light); }
+.swatch-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.swatch-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-card); color: var(--text-secondary); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.swatch-btn i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--swatch-edge); }
+@media (hover: hover) { .swatch-btn:hover { border-color: var(--accent); } }
+.swatch-btn.active { border-color: var(--pill-active); color: var(--text-heading); font-weight: 600; }
+/* 有方塊的表頭：第 1 欄是方塊，往後挪一欄對齊 */
+.pt-head.has-tile span:nth-child(2) { text-align: left; }
+.pt-head.has-tile span:nth-child(3) { text-align: center; }
+.pt-head.has-tile span:nth-child(4) { text-align: right; }
+.pt-head.has-tile span:nth-child(5) { text-align: center; }
+.pt-head.has-tile span:nth-child(5):empty { visibility: hidden; }
+
+/* 收藏：書背方塊、大搜尋框 */
+.book-tile { width: 32px; height: 44px; border-radius: 4px 8px 8px 4px; font-size: 0.95rem; box-shadow: inset 3px 0 0 var(--spine); }
+.book-tile.tone-none { background: var(--bg-input); color: var(--text-secondary); }
+.book-search { margin-bottom: 14px; }
+.book-search .search-input { max-width: none; width: 100%; margin: 0; padding: 12px 16px; font-size: 1.05rem; border-radius: 14px; background: var(--bg-card); }
+
+@media (max-width: 599px) {
+  .trip-head { flex-direction: column; align-items: stretch; }
+  .trip-head h1 { font-size: 1.6rem; }
+  .trip-actions { justify-content: flex-end; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { padding: 14px; }
+  .kpi b { font-size: 1.4rem; }
+  .list-tools .search-input { max-width: none; }
+  .pc-head { padding: 14px 14px 8px; gap: 10px; }
+  .pc-bar { margin: 0 14px; }
+  .pc-foot { padding: 8px 14px 12px; }
+  .avatar { width: 38px; height: 38px; }
+  .pc-amount b { font-size: 1.35rem; }
+  .pt-head { display: none; }
+  .pt-row { grid-template-columns: 1fr auto auto; grid-template-areas: 'name name name' 'qty price status'; row-gap: 8px; padding: 12px 14px; }
+  .pt-name { grid-area: name; }
+  .pt-qty { grid-area: qty; text-align: left; }
+  .pt-price { grid-area: price; }
+  .pt-status { grid-area: status; }
+  .narrow-label { display: inline; }
+  .pt-row.has-tile { grid-template-columns: 40px 1fr auto auto; grid-template-areas: 'tile name name name' 'tile qty price status'; }
+  .pt-row.has-tile .tile { grid-area: tile; align-self: start; }
+}
+
+/* 手指點的裝置：狀態膠囊（label 裡蓋一個透明的 select）、「換一趟」也撐到 44px（共用的規則只管 button、select 本身） */
+@media (pointer: coarse) {
+  .pill-select { min-height: 44px; align-items: center; }
+  .trip-switch { min-height: 44px; margin-block: -12px; } /* 在一行字裡：點的範圍蓋過行高，不把那一行撐高 */
+}

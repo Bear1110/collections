@@ -3,12 +3,16 @@
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
+import { choiceEffect } from './cloud/sheet-choice.js';
 import * as M from './model.js';
+import { migrateLocal } from './legacy.js';
 import { APP_ID, APP_NAME, CLIENT_ID } from './config.js';
 import { $, modal, esc, fmt, toast, info, icon, svgIcon, confirmTyped, openModal, closeModal, modalHeader,
-  applyIcons, initSegmented, initTapTips, downloadFile } from './ui.js';
+  applyIcons, initSegmented, initTapTips, initListTables, withBusy, downloadFile, guardSubmit } from './ui.js';
 import { initTabbar } from './tabbar.js';
-import { watchForUpdate } from './update.js';
+import { watchForUpdate, updateNow } from './update.js';
+import { installCard, install, onInstallChange } from './install.js';
+import { fontSizeCard } from './fontsize.js';
 
 const page = $('#page');
 const state = { tab: 'clothes', search: {}, filters: {} }; // search、filters 依種類（clothes／goods／proxy）分開記
@@ -302,13 +306,12 @@ const C_PART = C_FIELD('f1');
 const C_STATUS = C_FIELD('f9');
 const C_COLOR = C_FIELD('f6');
 const C_PRICE = C_FIELD('f7');
-/** 色系 → 方塊顏色 */
+/** 色系 → 方塊顏色的 token（顏色在 css/site.css 的 :root，--swatch-*） */
 const SWATCH = {
-  黑: '#2F2A28', 白: '#FBFAF6', 灰: '#A8A39D', 藍: '#5B7BA6', 綠: '#7E9A6E', 棕: '#8B6A4F', 米: '#D9C9AE',
-  紅: '#B85450', 橘: '#D98E4A', 黃: '#E2C25C', 紫: '#8C7AA8', 粉: '#E3A9B2', 牛仔: '#4F6D8F',
-  多色: 'linear-gradient(135deg, #D98E4A, #E2C25C 35%, #7E9A6E 65%, #5B7BA6)',
+  黑: 'black', 白: 'white', 灰: 'gray', 藍: 'blue', 綠: 'green', 棕: 'brown', 米: 'beige',
+  紅: 'red', 橘: 'orange', 黃: 'yellow', 紫: 'purple', 粉: 'pink', 牛仔: 'denim', 多色: 'multi',
 };
-const swatchStyle = (fam) => (SWATCH[fam] ? `background:${SWATCH[fam]}` : '');
+const swatchStyle = (fam) => (SWATCH[fam] ? `background:var(--swatch-${SWATCH[fam]})` : '');
 const clothesStatus = (i) => M.dataOf(i).f9 || C_STATUS.def;
 const C_STATUS_FILTER = { '': (s) => s !== '已丟', 想丟: (s) => s === '想丟', 已丟: (s) => s === '已丟', all: () => true };
 
@@ -527,18 +530,22 @@ function closeBatch(tag) {
     <p>${s.n} 件 · NT$${fmt(s.total, 0)}（${s.byPerson.map((p) => `${esc(p.who)} NT$${fmt(p.total, 0)}`).join('、')}）</p>
     ${warn.length ? `<p class="form-hint negative">還有：${warn.join('、')}。可以先回去處理，也可以直接結清。</p>` : '<p class="form-hint">都處理完了。</p>'}
     <p class="form-hint">結清後這批會收到「已結清」，資料不會改。之後可以重新打開。</p>
+    <p class="form-error"></p>
     <div class="form-actions"><span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">${warn.length ? '先回去處理' : '取消'}</button>
       <button type="submit" class="btn btn-primary modal-footer-save">結清</button>
     </div></form></div>`);
-  $('form', modal).onsubmit = (e) => {
+  const form = $('form', modal);
+  form.onsubmit = (e) => {
     e.preventDefault();
-    setClosed(tag, true);
-    closeModal();
-    delete state.filters.proxy.__batch; // 回到下一趟進行中的
-    saveFilters();
-    render();
-    toast(`已結清 ${tag}`, 'info', { timeout: 8000, action: { label: '復原', run: () => { setClosed(tag, false); render(); } } });
+    guardSubmit(form, () => {
+      setClosed(tag, true);
+      closeModal();
+      delete state.filters.proxy.__batch; // 回到下一趟進行中的
+      saveFilters();
+      render();
+      toast(`已結清 ${tag}`, 'info', { timeout: 8000, action: { label: '復原', run: () => { setClosed(tag, false); render(); } } });
+    });
   };
 }
 
@@ -620,7 +627,7 @@ function rateModal(kind) {
   count();
   form.onsubmit = (e) => {
     e.preventDefault();
-    try {
+    guardSubmit(form, () => {
       const cur = form.elements.cur.value;
       const changes = M.setRate(v.shown, v.fields, cur, form.elements.rate.value);
       const old = new Map(v.shown.map((i) => [i.id, i.data]));
@@ -632,7 +639,7 @@ function rateModal(kind) {
         timeout: 8000,
         action: { label: '復原', run: () => { for (const ch of changes) db.update('items', ch.id, { data: old.get(ch.id) }); render(); } },
       });
-    } catch (err) { $('.form-error', form).textContent = err.message; }
+    });
   };
 }
 
@@ -852,12 +859,12 @@ function itemModal(kind, id = null, preset = {}) {
   };
   form.onsubmit = (e) => {
     e.preventDefault();
-    try {
+    guardSubmit(form, () => { // 存不進去（例如備註超過一格的上限）會寫在視窗裡，內容都留著
       const { row } = save();
       closeModal();
       toast(item ? `已儲存「${row.name}」` : `已新增「${row.name}」`);
       render();
-    } catch (err) { showError(err.message); }
+    });
   };
   if (!item) {
     // 連續輸入：單選欄位（部位、品牌、幫誰買…）和幣別沿用上一件
@@ -874,7 +881,7 @@ function itemModal(kind, id = null, preset = {}) {
         render();
         itemModal(kind, null, keep);
         toast(`已新增「${row.name}」`);
-      } catch (err) { showError(err.message); }
+      } catch (err) { showError(`還沒存：${err.message}`); }
     };
   } else {
     $('[data-role=delete]', form).onclick = () => {
@@ -895,7 +902,7 @@ function deleteItem(id) {
 
 // ---------------------------------------------------------------- 同步狀態（右上角）
 
-const STATUS_TEXT = { local: '本機', idle: '本機', 'signed-out': '未登入', expired: '需要重新連線', syncing: '同步中…', synced: '已同步', pending: '待同步', error: '同步失敗', choose: '選擇資料表' };
+const STATUS_TEXT = { local: '本機', idle: '本機', 'signed-out': '未登入', expired: '需要重新連線', syncing: '同步中…', synced: '已同步', pending: '待同步', error: '還沒存到雲端', choose: '選擇資料表' };
 const SYNC_ICON = { synced: 'cloud-check', pending: 'cloud-up', syncing: 'cloud-sync' }; // 其他：cloud-off
 
 function renderSyncPill() {
@@ -942,7 +949,7 @@ function onAutoReconnectClick(e) {
   // 這些按鈕自己會開登入彈窗：一次點擊只能開一個彈窗，這裡先開的話按鈕自己的會被擋
   if (e.target.closest?.('#sync-pill, [data-action="sign-in"]')) return;
   autoReconnectTried = true;
-  sync.signIn().then(() => { render(); if (sync.state.status === 'choose') chooseSheet(); }).catch(() => {}); // 安靜地試；原本的點擊照常進行
+  sync.signIn().then(() => { refreshInBackground(); if (sync.state.status === 'choose') chooseSheet(); }).catch(() => {}); // 安靜地試；原本的點擊照常進行
 }
 
 function setAutoReconnect(on) {
@@ -960,9 +967,17 @@ function updateAutoReconnect() {
 // ---- 選試算表（config.js SHEET_MODE 'pick'，來源：color-picker）
 
 const CHOOSE_TEXT = {
-  none: '還沒選要同步到哪一份試算表，修改目前只存在這台電腦。',
-  many: '你的 Google 帳號裡有好幾份資料表，請選這台電腦要用哪一份。',
-  lost: '打不開之前用的資料表（可能被刪掉或取消分享了），請重新選一份。',
+  none: '還沒選要同步到哪一份試算表，修改目前只存在這台裝置。',
+  many: '你的 Google 帳號裡有好幾份資料表，請選這台裝置要用哪一份。',
+  lost: '打不開之前用的資料表（可能被刪掉、取消分享，或網站換了 Google 登入設定），請重新選一份；還在的話選回原本那份就好。',
+};
+
+/** 選了之後這台裝置的資料怎麼辦（js/cloud/sheet-choice.js 的結果）；n：還沒上傳的修改 */
+const EFFECT_TEXT = {
+  keep: (n) => `這台裝置的資料保留${n ? `，還沒上傳的 ${n} 筆修改會一起寫上去` : ''}`,
+  replace: (n) => `這台裝置上的資料會換成那份表的內容${n ? `，還有 ${n} 筆修改沒上傳，會不見` : ''}`,
+  upload: () => '把這台裝置上的資料整份放進去',
+  empty: (n) => `從空的開始，這台裝置上的資料會清掉${n ? `，還有 ${n} 筆修改沒上傳，會不見` : ''}`,
 };
 
 const sheetOwner = (f) => (f.mine ? '我的' : `${f.owner} 分享的`);
@@ -972,39 +987,40 @@ const sheetSub = (f) => [sheetOwner(f), f.modifiedTime ? `${db.today(new Date(f.
 
 /**
  * 選要同步的資料表：這個網站建立過的、用檔案選擇器選別份、或建立新的。
- * 主動換表時，這台電腦的資料換成新表的內容；第一次選（或打不開舊表時建立新的）則把這台的資料併進去。
+ * 這台裝置的資料怎麼辦照 js/cloud/sheet-choice.js（換表照它做，這裡的說明也照它寫）。
  */
 async function chooseSheet() {
-  const switching = sync.state.status !== 'choose';
-  const lost = sync.state.chooseReason === 'lost';
   let list;
   try {
     // 換表前先把修改送回原本的表
-    [list] = await Promise.all([sync.listSheets(), switching && db.pendingCount() ? sync.syncNow() : null]);
+    [list] = await Promise.all([sync.listSheets(), sync.sheetState().row === 'using' && db.pendingCount() ? sync.syncNow() : null]);
   } catch (e) {
     toast(`讀不到資料表清單：${e.message}`, 'error');
     return;
   }
+  const { row, ownerId } = sync.sheetState(); // 送完才讀：那次同步可能發現原本的表打不開了
+  const switching = row === 'using';
+  const lostId = row === 'lost' ? ownerId : null; // 打不開的那份：選回它這台的資料保留（換了 Google 用戶端時就是這樣）
   const cur = sync.currentSheet();
   list = list.filter((f) => f.id !== cur?.id);
   const pending = db.pendingCount();
-  const keepsLocal = !switching && !lost; // 選現有的表時，這台的修改要不要併進去
-  const notes = [
-    keepsLocal ? '' : `選現有的表：這台電腦上的資料會換成那份表的內容${pending ? `，還有 ${pending} 筆修改沒上傳，會不見` : ''}。`,
-    lost ? '建立新的資料表：把這台電腦上的資料整份放進去（要保留這台的資料選這個）。' : '',
-  ].filter(Boolean);
+  const picks = [lostId && ['選回原本那份', 'same'], [lostId ? '選別份現有的表' : '選現有的表', 'other'], ['建立新的資料表', 'new']].filter(Boolean)
+    .map(([label, pick]) => [label, choiceEffect(row, pick)]);
+  const losesData = picks.some(([, e]) => e === 'replace' || e === 'empty'); // 怎麼選都保留（第一次選）就不用說明
+  const notes = losesData ? picks.map(([label, e]) => `${label}：${EFFECT_TEXT[e](pending)}。`) : [];
   openModal(`<div class="modal"><form novalidate>
     ${modalHeader(switching ? '換一份資料表' : '選擇資料表')}
     ${switching ? '' : `<p>${esc(CHOOSE_TEXT[sync.state.chooseReason] ?? CHOOSE_TEXT.none)}</p>`}
     ${notes.map((n) => `<p class="form-hint">${esc(n)}</p>`).join('')}
     <div class="sheet-list">${list.map((f) => `<button type="button" class="sheet-choice" data-sheet="${esc(f.id)}"><b>${esc(f.name)}</b><span class="text-muted">${esc(sheetSub(f))}</span></button>`).join('')
       || `<p class="form-hint">你的帳號裡沒有${cur ? '其他' : ''}這個網站的資料表。${sync.pickerAvailable() ? '用「選別份…」從雲端硬碟選一份，或' : ''}建立新的。</p>`}</div>
+    <p class="form-hint sheet-loading" hidden>${icon('refresh')}正在打開資料表、讀取資料…表比較大的話要等幾秒，先不要關掉。</p>
     <p class="form-error"></p>
     <div class="form-actions">
-      ${sync.pickerAvailable() ? '<button type="button" class="btn btn-outline" data-sheet="__pick">選別份…</button>' : ''}
+      ${sync.pickerAvailable() ? `<button type="button" class="btn btn-outline" data-sheet="__pick">${lostId ? '從雲端硬碟選原本那份…' : '選別份…'}</button>` : ''}
       <span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
-      <button type="button" class="btn btn-primary" data-sheet="__new">建立新的資料表</button>
+      <button type="button" class="btn btn-primary" data-sheet="${sync.NEW}">建立新的資料表</button>
     </div></form></div>`);
   const form = $('form', modal);
   form.onsubmit = (e) => e.preventDefault();
@@ -1012,16 +1028,17 @@ async function chooseSheet() {
     const b = e.target.closest('[data-sheet]');
     if (!b) return;
     const choice = b.dataset.sheet;
-    const busy = (on) => { for (const x of form.querySelectorAll('button')) x.disabled = on; };
+    const spinner = $('.sheet-loading', form);
+    const busy = (on) => {
+      for (const x of form.querySelectorAll('button')) x.disabled = on;
+      if (!on) spinner.hidden = true;
+    };
     busy(true);
     try {
-      if (choice === '__new') {
-        await sync.createSheet({ clearLocal: switching });
-      } else {
-        const id = choice === '__pick' ? await sync.pickSheet() : choice; // 選擇器開著時這個視窗會先收起來（js/cloud/picker.js）
-        if (!id) { busy(false); return; }
-        await sync.useSheet(id, { clearLocal: !keepsLocal }, list.find((f) => f.id === id));
-      }
+      const id = choice === '__pick' ? await sync.pickSheet() : choice; // 選擇器開著時這個視窗會先收起來（js/cloud/picker.js）
+      if (!id) { busy(false); return; }
+      spinner.hidden = false; // 選擇器開著時不寫（還沒選），選好了才寫
+      await (id === sync.NEW ? sync.createSheet() : sync.useSheet(id, list.find((f) => f.id === id)));
       closeModal();
       toast(`改用資料表：${sheetLabel(sync.currentSheet())}`);
       render();
@@ -1032,6 +1049,14 @@ async function chooseSheet() {
   };
 }
 
+// ---------------------------------------------------------------- 名稱
+
+function applyName() {
+  document.title = APP_NAME;
+  $('#brand-name').textContent = APP_NAME;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', APP_NAME);
+}
+
 // ---------------------------------------------------------------- 設定
 
 function renderSettings() {
@@ -1039,11 +1064,13 @@ function renderSettings() {
   const email = sync.auth.getEmail();
   const total = db.dataCount();
   const pending = db.pendingCount();
+  // 分組加小標題（reze-helper docs/ux-review.md「設定」）：資料來源／這台裝置／備份與救援
   page.innerHTML = `<div class="settings-page">
+    <h2 class="settings-group">資料來源</h2>
     <section class="card">
       <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的試算表，和你用「選別份」選過的試算表。')}<small class="card-meta">${esc(STATUS_TEXT[sync.state.status])}</small></h3></div>
       <p class="form-hint card-hint">登入後資料會同步到你自己雲端硬碟裡的一份試算表，可以選要用哪一份。網站看不到你雲端硬碟的其他檔案。</p>
-      ${!CLIENT_ID ? `<div class="settings-row"><div><b>還沒設定</b><p class="form-hint">目前是本機版：資料只存在這台電腦的瀏覽器，請定期匯出備份。</p></div></div>`
+      ${!CLIENT_ID ? `<div class="settings-row"><div><b>還沒設定</b><p class="form-hint">目前是本機版：資料只存在這台裝置的瀏覽器，請定期匯出備份。</p></div></div>`
       : email ? `
         <div class="settings-row">
           <div><b>${esc(email)}</b>${sync.canChoose && sync.currentSheet()?.name ? `<p class="form-hint">資料表：${esc(sheetLabel(sync.currentSheet()))}</p>` : ''}<p class="form-hint">${pending ? `${pending} 筆修改還沒上傳。` : '所有修改都已上傳。'}${st.lastSync ? `上次同步 ${st.lastSync.toLocaleTimeString('zh-TW')}` : ''}</p>
@@ -1055,14 +1082,18 @@ function renderSettings() {
             <button type="button" class="btn btn-primary btn-sm" data-action="sync-now">${icon('refresh')}立即同步</button>
           </div>
         </div>`
-      : `<div class="settings-row"><div><b>未登入</b><p class="form-hint">資料目前只存在這台電腦。</p></div>
+      : `<div class="settings-row"><div><b>未登入</b><p class="form-hint">資料目前只存在這台裝置。</p></div>
           <button type="button" class="btn btn-primary btn-sm" data-action="sign-in">用 Google 登入</button></div>`}
     </section>
+    <h2 class="settings-group">這台裝置</h2>
+    ${fontSizeCard()}
+    ${installCard()}
+    <h2 class="settings-group">備份與救援</h2>
     <section class="card">
       <div class="card-header"><h3>${icon('database')}匯出／匯入<small class="card-meta">約 ${fmt(db.storedBytes() / 1024, 0)} KB</small></h3></div>
       <p class="form-hint card-hint">檔案含你的收藏清單，不要放進 GitHub。</p>
       <div class="settings-row">
-        <div><b>匯出</b><p class="form-hint">把所有物品存成一個檔案，用來備份或搬到別台電腦。</p></div>
+        <div><b>匯出</b><p class="form-hint">把所有物品存成一個檔案，用來備份或搬到別台裝置。</p></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="export">${icon('download')}匯出</button>
       </div>
       <div class="settings-row">
@@ -1070,68 +1101,18 @@ function renderSettings() {
         <label class="btn btn-outline btn-sm">${icon('upload')}匯入…<input type="file" id="import-file" accept=".json,application/json" hidden></label>
       </div>
     </section>
-    ${isStandaloneApp() ? '' : `<section class="card">
-      <div class="card-header"><h3>${icon('download')}加到主畫面</h3></div>
-      <div class="settings-row">
-        <div><b>像 App 一樣開啟</b><p class="form-hint">像 App 一樣從手機主畫面（或電腦桌面）開啟，全螢幕、沒有網址列。資料一樣存在這台裝置和你的試算表。</p></div>
-        <button type="button" class="btn btn-outline btn-sm" data-action="install">${icon('download')}加到主畫面</button>
-      </div>
-    </section>`}
     <section class="card danger-zone">
       <div class="card-header"><h3>${icon('alert')}危險區</h3></div>
       <div class="settings-row">
-        <div><b>清除這台電腦的資料</b><p class="form-hint">${email ? '試算表裡的資料不受影響，之後會重新下載。還沒同步的修改會不見。' : '你沒有登入，這些資料沒有備份，清掉就救不回來。建議先匯出。'}</p></div>
+        <div><b>清除這台裝置的資料</b><p class="form-hint">${email ? '試算表裡的資料不受影響，之後會重新下載。還沒同步的修改會不見。' : '你沒有登入，這些資料沒有備份，清掉就救不回來。建議先匯出。'}</p></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="clear-local">清除</button>
       </div>
       <div class="settings-row">
-        <div><b>刪除所有資料</b><p class="form-hint">刪除這台電腦${email ? '和你 Google 試算表' : ''}裡的 ${total} 件（設定保留）。</p></div>
+        <div><b>刪除所有資料</b><p class="form-hint">刪除這台裝置${email ? '和你 Google 試算表' : ''}裡的 ${total} 件（設定保留）。</p></div>
         <button type="button" class="btn btn-danger btn-sm" data-action="wipe-all" ${total ? '' : 'disabled'}>刪除</button>
       </div>
     </section></div>`;
   $('#import-file').onchange = (e) => importBackup(e.target.files[0]);
-}
-
-// 加到主畫面：Chrome / Edge / Android 會先發出 beforeinstallprompt，留著等使用者按按鈕再跳安裝；
-// Safari、Firefox 沒有這個事件，就照裝置顯示步驟。已經從主畫面開啟、或剛從這個分頁裝好時不顯示。
-let installPrompt = null;
-let appInstalled = false; // 從這個分頁裝好了（分頁本身還是瀏覽器模式，standalone 判斷不出來）
-const isStandaloneApp = () => appInstalled || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-function markInstalled() {
-  installPrompt = null;
-  appInstalled = true;
-  if (state.tab === 'settings') renderSettings();
-}
-const isIOSDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
-window.addEventListener('appinstalled', markInstalled);
-
-/** 不能直接安裝時，照裝置列出的步驟（HTML） */
-function installSteps() {
-  const ua = navigator.userAgent;
-  if (isIOSDevice()) return [`${icon('share')}在 Safari 點下方的「分享」按鈕`, `${icon('add-box')}選「加入主畫面」，再按「新增」`];
-  if (/Android/i.test(ua)) return ['打開瀏覽器右上角的選單（⋮）', '選「安裝應用程式」或「加到主畫面」'];
-  if (/Firefox/i.test(ua)) {
-    const key = /Mac/i.test(navigator.platform) ? '⌘ + D' : 'Ctrl + D';
-    return [`Firefox 電腦版不能安裝網頁 App，可以按 ${key} 加入書籤`, '或改用 Chrome／Edge 開啟再安裝'];
-  }
-  return [`Chrome／Edge：點網址列右邊的「安裝」圖示，或在瀏覽器選單裡找「安裝 ${esc(APP_NAME)}」`, 'Mac 的 Safari：選單列「檔案 › 加入 Dock」'];
-}
-
-async function installApp() {
-  if (installPrompt) {
-    const prompt = installPrompt;
-    installPrompt = null; // 每個事件只能跳一次
-    prompt.prompt();
-    const { outcome } = await prompt.userChoice;
-    if (outcome === 'accepted') { markInstalled(); toast('已加到主畫面'); }
-    return;
-  }
-  openModal(`<div class="modal"><form novalidate>
-    ${modalHeader('加到主畫面')}
-    <ol class="steps">${installSteps().map((s) => `<li>${s}</li>`).join('')}</ol>
-    <div class="form-actions"><span class="spacer"></span>
-      <button type="button" class="btn btn-primary" data-action="close-modal">知道了</button></div>
-  </form></div>`);
 }
 
 const TABLE_LABEL = { items: '物品' };
@@ -1146,20 +1127,31 @@ function importPack(data) {
   openModal(`<div class="modal"><form novalidate>
     ${modalHeader(`加入${name}？`, '加入')}
     <p>會把 <b>${data.items.length} 件</b>加進「${esc(name)}」（目前 ${itemsOf(target).length} 件）。原本的資料不會被取代。</p>
+    <p class="form-error"></p>
     <div class="form-actions"><span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
       <button type="submit" class="btn btn-primary modal-footer-save">加入</button>
     </div></form></div>`);
-  $('form', modal).onsubmit = (e) => {
+  const form = $('form', modal);
+  form.onsubmit = (e) => {
     e.preventDefault();
-    const added = data.items.map((i) => db.insert('items', { name: i.name, note: i.note, data: i.data, kind }).id);
-    migrateOld();
-    closeModal();
-    location.hash = `#${target}`;
-    render();
-    toast(`已加入 ${added.length} 件`, 'info', {
-      timeout: 8000,
-      action: { label: '復原', run: () => { const set = new Set(added); db.removeWhere('items', (x) => set.has(x.id)); render(); } },
+    guardSubmit(form, () => {
+      const added = [];
+      try {
+        for (const i of data.items) added.push(db.insert('items', { name: i.name, note: i.note, data: i.data, kind }).id);
+      } catch (err) { // 有一件太長存不進去：加到一半的拿掉，整批都不加
+        const set = new Set(added);
+        db.removeWhere('items', (x) => set.has(x.id));
+        throw err;
+      }
+      migrateOld();
+      closeModal();
+      location.hash = `#${target}`;
+      render();
+      toast(`已加入 ${added.length} 件`, 'info', {
+        timeout: 8000,
+        action: { label: '復原', run: () => { const set = new Set(added); db.removeWhere('items', (x) => set.has(x.id)); render(); } },
+      });
     });
   };
 }
@@ -1192,22 +1184,22 @@ async function importBackup(file) {
 
 // ---- 危險區（兩級，見 docs/danger-zone.md）
 
-/** 清除這台電腦：有登入的話之後從試算表重新下載；沒登入就是真的沒了 */
+/** 清除這台裝置：有登入的話之後從試算表重新下載；沒登入就是真的沒了 */
 function clearLocal() {
   const signedIn = !!sync.auth.getEmail();
   const pending = db.pendingCount();
   confirmTyped({
-    title: '清除這台電腦的資料？',
+    title: '清除這台裝置的資料？',
     body: signedIn
       ? `試算表裡的資料不受影響，清除後會重新下載。${pending ? `<b>還有 ${pending} 筆修改沒同步，會不見。</b>` : ''}`
-      : '你沒有登入 Google，這些資料只存在這台電腦。',
+      : '你沒有登入 Google，這些資料只存在這台裝置。',
     restore: signedIn ? '' : '清除後無法復原。建議先「匯出」一份。',
     confirmLabel: '清除',
     word: '清除',
     async onConfirm() {
       db.clearLocal();
       if (signedIn) await sync.syncNow();
-      toast('已清除這台電腦的資料');
+      toast('已清除這台裝置的資料');
       render();
     },
   });
@@ -1219,13 +1211,13 @@ function wipeAll() {
   const total = db.dataCount();
   confirmTyped({
     title: '刪除所有資料？',
-    body: `會刪除 ${total} 筆資料${signedIn ? '，包括這台電腦和你 Google 試算表裡的。試算表檔案本身會保留' : '。你沒有登入，這些資料沒有備份'}。`,
+    body: `會刪除 ${total} 筆資料${signedIn ? '，包括這台裝置和你 Google 試算表裡的。試算表檔案本身會保留' : '。你沒有登入，這些資料沒有備份'}。`,
     restore: signedIn ? '本網站無法復原。要救回的話：打開試算表 →「檔案 → 版本記錄」還原到先前的版本。' : '刪除後無法復原。建議先「匯出」一份。',
     async onConfirm() {
-      for (const t of db.DATA_TABLES) db.removeWhere(t, () => true);
+      db.deleteAll();
       if (signedIn) {
         await sync.syncNow();
-        if (sync.state.status === 'error') throw new Error(`這台電腦已刪除，但試算表還沒同步成功：${sync.state.error}。請檢查網路後按「立即同步」。`);
+        if (sync.state.status === 'error') throw new Error(`這台裝置已刪除，但試算表還沒同步成功：${sync.state.error}。請檢查網路後按「立即同步」。`);
       }
       toast('已刪除所有資料');
       render();
@@ -1237,7 +1229,7 @@ function signOut() {
   const pending = db.pendingCount();
   confirmTyped({
     title: '登出 Google？',
-    body: `登出後這台電腦的資料會清掉（試算表裡的不受影響，下次登入會重新下載）。${pending ? `<b>還有 ${pending} 筆修改沒同步，會不見。</b>` : ''}`,
+    body: `登出後這台裝置的資料會清掉（試算表裡的不受影響，下次登入會重新下載）。${pending ? `<b>還有 ${pending} 筆修改沒同步，會不見。</b>` : ''}`,
     word: '登出',
     confirmLabel: '登出',
     onConfirm() {
@@ -1251,7 +1243,7 @@ function signOut() {
 // ---------------------------------------------------------------- 提醒條
 
 /**
- * 頁面最上面的提醒條，一次只放一則：有新版本 > Google 登入過期 > 還沒登入 Google（有資料卻只存在這台電腦）。
+ * 頁面最上面的提醒條，一次只放一則：有新版本 > 要選資料表 > Google 登入過期 > 還沒登入 Google（有資料卻只存在這台裝置）。
  * 「用 Google 登入」要在點擊事件裡同步開彈窗，所以按鈕走 data-action="sign-in"。
  */
 function drawBanner() {
@@ -1261,17 +1253,28 @@ function drawBanner() {
   if (updateReady) html = '<span>網站有新版本。</span><button type="button" class="btn btn-sm btn-primary" data-action="reload">重新整理</button>';
   else if (st === 'choose') html = `<span>${esc(CHOOSE_TEXT[sync.state.chooseReason] ?? CHOOSE_TEXT.none)}</span><button type="button" class="btn btn-sm btn-primary" data-action="choose-sheet">選擇資料表</button>`;
   else if (st === 'expired') html = '<span>Google 登入過期了，最近的修改還沒同步到試算表。</span><button type="button" class="btn btn-sm btn-primary" data-action="sign-in">重新登入</button>';
-  else if (st === 'signed-out' && db.dataCount()) html = '<span>資料目前只存在這台電腦的瀏覽器，清除瀏覽器資料就會不見。</span><button type="button" class="btn btn-sm btn-primary" data-action="sign-in">用 Google 登入同步</button>';
+  else if (st === 'signed-out' && db.dataCount()) html = '<span>資料目前只存在這台裝置的瀏覽器，清除瀏覽器資料就會不見。</span><button type="button" class="btn btn-sm btn-primary" data-action="sign-in">用 Google 登入同步</button>';
   if (el.innerHTML === html) return;
   el.innerHTML = html;
   el.hidden = !html;
 }
 
 function onSyncStatus() {
+  if (sync.state.notice) { // 同步要告訴使用者的事：留著直到按掉
+    toast(sync.state.notice, 'info', { id: 'sync-notice', action: { label: '知道了', run() {} }, timeout: 15000 });
+    sync.state.notice = null;
+  }
+  const fixed = sync.takeIssues(); // 試算表上有缺 id、重複的列，同步時修好了
+  if (fixed.length) toast(`試算表有 ${fixed.length} 個地方整理過：${fixed.slice(0, 3).join('；')}${fixed.length > 3 ? '…' : ''}`, 'info', { id: 'sync-fixed', timeout: 15000 });
   renderSyncPill();
   drawBanner();
   updateAutoReconnect();
-  if (state.tab === 'settings' && !modal.open && !page.contains(document.activeElement)) renderSettings();
+  refreshSettingsIfIdle();
+}
+
+/** 背景的變化（同步狀態、可以安裝了）要更新設定頁：使用者沒在操作（沒開視窗、焦點不在頁面裡）才重畫 */
+function refreshSettingsIfIdle() {
+  if (state.tab === 'settings' && !modal.open && !page.contains(document.activeElement)) render();
 }
 
 // ---------------------------------------------------------------- 路由與事件
@@ -1313,14 +1316,14 @@ const ACTIONS = {
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),
   'close-modal': () => closeModal(),
-  install: () => installApp(),
+  install: () => install(),
   'date-mode': (b) => toggleDateMode(b),
   'sync-pill': () => onSyncPillClick(),
-  reload: () => { db.saveNow(); location.reload(); },
+  reload: () => updateNow(), // 有新版就先換上、存好再重新整理（js/update.js）
   'sign-in': () => signIn(), // 必須在點擊事件中同步呼叫（會開 Google 彈窗）
   'choose-sheet': () => chooseSheet(),
   'sign-out': () => signOut(),
-  'sync-now': () => sync.syncNow(),
+  'sync-now': (el) => withBusy(el, () => sync.syncNow()), // 按鈕轉圈到同步完
 };
 
 document.addEventListener('click', (e) => {
@@ -1338,8 +1341,24 @@ document.addEventListener('keydown', (e) => {
 });
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });
-window.addEventListener('hashchange', render);
-window.appRefresh = () => { migrateOld(); if (!modal.open) render(); }; // 同步拉到別台裝置的修改後重畫（別台舊版記的書也轉成收藏）
+// 每個畫面一個網址：換頁改 location.hash，上一頁回上一個畫面。每個網址記住捲到哪（同步重畫不動捲動位置）
+const scrolls = new Map();
+let shownHash = location.hash;
+history.scrollRestoration = 'manual'; // 不然上一頁時瀏覽器先自己捲，那個位置會被當成離開那頁的位置記下來
+function navigate() {
+  scrolls.set(shownHash, scrollY);
+  shownHash = location.hash;
+  render();
+  scrollTo({ top: scrolls.get(shownHash) ?? 0, behavior: 'instant' }); // 不要平滑捲動：捲的過程會被當成往下滑，分頁列又縮起來
+}
+window.addEventListener('hashchange', navigate);
+/** 背景的重畫（同步拉到別台裝置的修改、安靜地重新登入）：開著視窗、正在頁面裡打字時不重畫，打到一半的字和游標才不會不見 */
+function refreshInBackground() {
+  const el = document.activeElement;
+  if (!modal.open && !(page.contains(el) && el.matches('input, textarea'))) render();
+}
+// 同步拉到別台裝置的修改後（sync.js 呼叫）：別台舊版記的書也轉成收藏，再重畫
+window.appRefresh = () => { migrateOld(); refreshInBackground(); };
 
 /** 舊格式的資料轉成新版（開網站、匯入、同步之後跑）：舊的書 → 收藏；代購舊版的「批次」欄 → 備註的 #標籤 */
 function migrateOld() {
@@ -1350,31 +1369,20 @@ function migrateOld() {
   for (const c of changes) db.update('items', c.id, { data: c.data });
 }
 
-/** 舊版（可以自己加種類）存在這台電腦的資料：轉成新版（items 加 kind，拿掉 collections） */
-function migrateLocal() {
-  const key = db.STORAGE_KEY;
-  try {
-    const text = localStorage.getItem(key);
-    if (!text?.includes('"collections"')) return; // 新版沒有這張表，不用整份解析
-    const raw = JSON.parse(text);
-    if (!Array.isArray(raw.collections)) return;
-    const { tables, dropped } = M.migrateTables(raw);
-    localStorage.setItem(key, JSON.stringify(tables));
-    if (dropped) console.warn(`舊資料有 ${dropped} 件不屬於衣櫃、書、代購，沒有轉`);
-  } catch (e) { console.error('舊資料轉換失敗', e); }
-}
-
-document.title = APP_NAME;
-$('#brand-name').textContent = APP_NAME;
+applyName();
 applyIcons();
 initTapTips();
-initTabbar(); // 手機底部分頁列：往下滑縮成小圓（在 hashchange 之後註冊）
-migrateLocal();
+initListTables(); // 手機上 .m-list 表格每列變一塊（目前沒有表格，物品清單是自己的 .pt-row）
+initTabbar(); // 在上面的 hashchange 之後：換頁時先畫好再展開分頁列
+migrateLocal(); // 要在 db.load() 之前：舊版（可以自己加種類）的一大包先轉成新版，db.load() 再拆成一表一個鍵
 db.load();
 migrateOld();
 loadFilters();
 render();
 sync.onStatus(onSyncStatus);
 sync.initSync();
+// 這台存不進去（通常是空間滿了）要明講還沒存好，不能默默失敗
+db.onSaveError((e) => e && toast('這台裝置的儲存空間滿了：剛剛的修改還沒存好。請先登入同步，或到「設定」匯出備份後清掉舊資料。', 'error', { timeout: 30000 }));
 watchForUpdate({ ask: () => { updateReady = true; drawBanner(); }, save: db.saveNow });
+onInstallChange(refreshSettingsIfIdle);
 db.onChange(() => { drawBanner(); renderSyncPill(); });
