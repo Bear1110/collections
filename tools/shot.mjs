@@ -5,19 +5,35 @@
 //   1. 先開本機伺服器：python -m http.server 8765 --bind 127.0.0.1（在專案資料夾裡）
 //   2. node tools/shot.mjs <輸出資料夾> http://localhost:8765/ "#items" "#settings"
 //      → <輸出資料夾>/d-items.png、m-items.png …，最後印出 console error
+//   瀏覽器自動找（見 candidates()），找不到或想換就設 BROWSER=<瀏覽器執行檔路徑>
 // 需要點按鈕、填表單的測試：複製這支，在 ★ 那段用 evalJS() 操作畫面。
 
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 const [OUT, BASE = 'http://localhost:8765/', ...HASHES] = process.argv.slice(2);
 if (!OUT) { console.error('用法：node tools/shot.mjs <輸出資料夾> <網址> "#頁面" …'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
-const BROWSER = process.env.BROWSER
-  ?? (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
+if (typeof WebSocket === 'undefined') { console.error('Node 20 要加 --experimental-websocket（或換 Node 22 以上）：node --experimental-websocket tools/shot.mjs …'); process.exit(1); }
+/** 每個平台一串候選，挑第一個存在的。Mac 的 Edge／Chrome 在無頭模式常常起不來，優先用 Playwright 下載過的 chrome-headless-shell（最新版） */
+function candidates() {
+  if (process.platform === 'win32') return ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
+  if (process.platform !== 'darwin') return ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  const pw = `${homedir()}/Library/Caches/ms-playwright`;
+  const ver = (n) => Number(n.split('-').pop());
+  let shells = [];
+  try {
+    shells = readdirSync(pw).filter((n) => n.startsWith('chromium_headless_shell-')).sort((x, y) => ver(y) - ver(x))
+      .map((d) => `${pw}/${d}/chrome-headless-shell-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}/chrome-headless-shell`);
+  } catch { /* 沒有 Playwright */ }
+  return [...shells, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
+}
+const BROWSER = process.env.BROWSER ?? candidates().find(existsSync);
+if (!BROWSER) { console.error('找不到瀏覽器：裝 Chrome，或設 BROWSER=<瀏覽器執行檔路徑>'); process.exit(1); }
 const PORT = 9300 + Math.floor(Math.random() * 500); // 每次換一個，避免上次沒關乾淨的瀏覽器佔住
-const browser = spawn(BROWSER, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${resolve(OUT, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(BROWSER, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${PORT}`, `--user-data-dir=${resolve(OUT, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let target;
@@ -45,7 +61,35 @@ export const evalJS = async (expr) => {
   if (r.result?.exceptionDetails) errors.push('eval: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
   return r.result?.result?.value;
 };
-const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+const size = async (w, h) => {
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: w < 600, maxTouchPoints: 5 }); // 手機是手指點（pointer: coarse）：44px 的規則才會生效
+};
+/** 手機上太小、手指點不到的按鈕（< 44px 高）：回傳前幾個的 class 和高度 */
+const smallTargets = () => evalJS(`[...document.querySelectorAll('#page .btn, #page .filter-chip, #page select:not([hidden]), #page .chart-type-btn')]
+  .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => (e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height) + 'px').slice(0, 5).join('、')`);
+/**
+ * 手機畫面左右捲、或有東西超出螢幕被切掉（body 是 overflow-x: clip，捲不到所以看不出來）：回傳前幾個的名稱，沒有就是 ''。
+ * 自己能左右滑的框（表格的 .table-wrap、一排按鈕）裡面的不算。來源：finance-watcher、shopdesk 都踩過表格把整頁撐寬。
+ * 跟模擬的寬度 w 比：手機模式下太寬的內容會把 innerWidth 一起撐大，跟 innerWidth 比就抓不到
+ */
+const offEdge = (w) => evalJS(`(() => {
+  const W = ${w};
+  const inScroller = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(a).overflowX)) return true; return false; };
+  const wide = [...document.querySelectorAll('body *')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || (r.right <= W + 1 && r.left >= -1)) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== 'hidden' && st.position !== 'fixed' && !el.closest('[hidden], dialog:not([open]), [popover]') && !inScroller(el);
+  });
+  // 太寬的那個把整頁撐寬後，右邊的東西都會跟著超出：只列最外層的，最寬的（最可能是原因）排前面
+  const set = new Set(wide);
+  const out = wide.filter((el) => { for (let a = el.parentElement; a; a = a.parentElement) if (set.has(a)) return false; return true; })
+    .map((el) => [el, el.getBoundingClientRect().right]).sort((a, b) => b[1] - a[1])
+    .map(([el]) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''));
+  if (document.documentElement.scrollWidth > W) out.unshift('整頁');
+  return out.slice(0, 3).join('、');
+})()`);
 const shot = async (name, full = true) => {
   await sleep(300);
   const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full });
@@ -67,8 +111,13 @@ for (const [w, h, prefix] of [[1280, 900, 'd'], [390, 844, 'm']]) {
     await evalJS(`location.hash = ${JSON.stringify(hash)}`);
     await sleep(400);
     await shot(`${prefix}-${hash.replace(/[^a-z0-9]+/gi, '') || 'home'}`);
+    if (prefix === 'm') {
+      const small = await smallTargets();
+      if (small) errors.push(`手機 ${hash} 按鈕不到 44px：${small}`);
+      const wide = await offEdge(w);
+      if (wide) errors.push(`手機 ${hash} 超出螢幕（要左右捲或被切掉）：${wide}`);
+    }
   }
-  if (prefix === 'm') console.log('手機有沒有左右捲動：', await evalJS('document.documentElement.scrollWidth > window.innerWidth'));
 }
 console.log('錯誤：', errors.length ? errors.join('\n') : '無');
 ws.close();
