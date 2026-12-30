@@ -7,7 +7,7 @@ import { choiceEffect } from './cloud/sheet-choice.js';
 import * as M from './model.js';
 import { migrateLocal } from './legacy.js';
 import { APP_ID, APP_NAME, CLIENT_ID } from './config.js';
-import { $, modal, esc, fmt, toast, info, icon, svgIcon, confirmTyped, openModal, closeModal, modalHeader,
+import { $, modal, esc, fmt, toast, toastUndo, initDataToasts, info, icon, svgIcon, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, initListTables, withBusy, downloadFile, guardSubmit } from './ui.js';
 import { initTabbar } from './tabbar.js';
 import { watchForUpdate, updateNow } from './update.js';
@@ -544,7 +544,7 @@ function closeBatch(tag) {
       delete state.filters.proxy.__batch; // 回到下一趟進行中的
       saveFilters();
       render();
-      toast(`已結清 ${tag}`, 'info', { timeout: 8000, action: { label: '復原', run: () => { setClosed(tag, false); render(); } } });
+      toastUndo(`已結清 ${tag}`, () => setClosed(tag, false), { render });
     });
   };
 }
@@ -557,10 +557,7 @@ function togglePaid(keys, who) {
   for (const k of keys) if (on) set.add(k); else set.delete(k);
   setSettingList(PAID_KEY, [...set]);
   render();
-  toast(on ? `${who} 已收款` : `${who} 改回未收款`, 'info', {
-    timeout: 6000,
-    action: { label: '復原', run: () => { setSettingList(PAID_KEY, before); render(); } },
-  });
+  toastUndo(on ? `${who} 已收款` : `${who} 改回未收款`, () => setSettingList(PAID_KEY, before), { render, timeout: 6000 });
 }
 
 function setClosed(tag, on) {
@@ -576,10 +573,7 @@ function quickChange(id, key, value) {
   if (value) d[key] = value; else delete d[key];
   db.update('items', id, { data: JSON.stringify(d) });
   render();
-  toast(`「${item.name}」→ ${value || '未填'}`, 'info', {
-    timeout: 5000,
-    action: { label: '復原', run: () => { db.update('items', id, { data: item.data }); render(); } },
-  });
+  toastUndo(`「${item.name}」→ ${value || '未填'}`, () => db.update('items', id, { data: item.data }), { render, timeout: 5000 });
 }
 
 // ---- 篩選條件記在這台電腦（重新整理後還在，逛街時不用每次重選批次）
@@ -635,10 +629,7 @@ function rateModal(kind) {
       db.setSetting(rateKey(cur), Number(form.elements.rate.value));
       closeModal();
       render();
-      toast(`已更新 ${changes.length} 件的${CURRENCY_LABEL[cur]}匯率`, 'info', {
-        timeout: 8000,
-        action: { label: '復原', run: () => { for (const ch of changes) db.update('items', ch.id, { data: old.get(ch.id) }); render(); } },
-      });
+      toastUndo(`已更新 ${changes.length} 件的${CURRENCY_LABEL[cur]}匯率`, () => { for (const ch of changes) db.update('items', ch.id, { data: old.get(ch.id) }); }, { render });
     });
   };
 }
@@ -897,21 +888,18 @@ function deleteItem(id) {
   db.remove('items', id);
   render();
   // 單筆刪除不用打字確認，改給「復原」
-  toast(`已刪除「${item.name}」`, 'info', { action: { label: '復原', run: () => { db.insert('items', item); render(); } }, timeout: 6000 });
+  toastUndo(`已刪除「${item.name}」`, () => db.insert('items', item), { render, timeout: 6000 });
 }
 
 // ---------------------------------------------------------------- 同步狀態（右上角）
-
-const STATUS_TEXT = { local: '本機', idle: '本機', 'signed-out': '未登入', expired: '需要重新連線', syncing: '同步中…', synced: '已同步', pending: '待同步', error: '還沒存到雲端', choose: '選擇資料表' };
-const SYNC_ICON = { synced: 'cloud-check', pending: 'cloud-up', syncing: 'cloud-sync' }; // 其他：cloud-off
 
 function renderSyncPill() {
   const { status } = sync.state;
   const pill = $('#sync-pill');
   const n = ['syncing', 'local', 'idle'].includes(status) ? 0 : db.pendingCount();
-  const text = STATUS_TEXT[status] ?? '本機';
+  const text = sync.statusText(status);
   pill.dataset.status = status;
-  $('#sync-icon').setAttribute('href', `#i-${SYNC_ICON[status] || 'cloud-off'}`);
+  $('#sync-icon').setAttribute('href', `#i-${sync.statusIcon(status)}`);
   $('#sync-count').textContent = n || '';
   $('#sync-pill-text').textContent = text + (n ? ` · ${n}` : '');
   pill.title = [
@@ -1068,7 +1056,7 @@ function renderSettings() {
   page.innerHTML = `<div class="settings-page">
     <h2 class="settings-group">資料來源</h2>
     <section class="card">
-      <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的試算表，和你用「選別份」選過的試算表。')}<small class="card-meta">${esc(STATUS_TEXT[sync.state.status])}</small></h3></div>
+      <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的試算表，和你用「選別份」選過的試算表。')}<small class="card-meta">${esc(sync.statusText())}</small></h3></div>
       <p class="form-hint card-hint">登入後資料會同步到你自己雲端硬碟裡的一份試算表，可以選要用哪一份。網站看不到你雲端硬碟的其他檔案。</p>
       ${!CLIENT_ID ? `<div class="settings-row"><div><b>還沒設定</b><p class="form-hint">目前是本機版：資料只存在這台裝置的瀏覽器，請定期匯出備份。</p></div></div>`
       : email ? `
@@ -1148,10 +1136,7 @@ function importPack(data) {
       closeModal();
       location.hash = `#${target}`;
       render();
-      toast(`已加入 ${added.length} 件`, 'info', {
-        timeout: 8000,
-        action: { label: '復原', run: () => { const set = new Set(added); db.removeWhere('items', (x) => set.has(x.id)); render(); } },
-      });
+      toastUndo(`已加入 ${added.length} 件`, () => { const set = new Set(added); db.removeWhere('items', (x) => set.has(x.id)); }, { render });
     });
   };
 }
@@ -1264,8 +1249,6 @@ function onSyncStatus() {
     toast(sync.state.notice, 'info', { id: 'sync-notice', action: { label: '知道了', run() {} }, timeout: 15000 });
     sync.state.notice = null;
   }
-  const fixed = sync.takeIssues(); // 試算表上有缺 id、重複的列，同步時修好了
-  if (fixed.length) toast(`試算表有 ${fixed.length} 個地方整理過：${fixed.slice(0, 3).join('；')}${fixed.length > 3 ? '…' : ''}`, 'info', { id: 'sync-fixed', timeout: 15000 });
   renderSyncPill();
   drawBanner();
   updateAutoReconnect();
@@ -1315,7 +1298,6 @@ const ACTIONS = {
   export: () => downloadFile(`${APP_ID}-backup-${db.today()}.json`, JSON.stringify(db.exportAll(), null, 1)),
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),
-  'close-modal': () => closeModal(),
   install: () => install(),
   'date-mode': (b) => toggleDateMode(b),
   'sync-pill': () => onSyncPillClick(),
@@ -1357,8 +1339,8 @@ function refreshInBackground() {
   const el = document.activeElement;
   if (!modal.open && !(page.contains(el) && el.matches('input, textarea'))) render();
 }
-// 同步拉到別台裝置的修改後（sync.js 呼叫）：別台舊版記的書也轉成收藏，再重畫
-window.appRefresh = () => { migrateOld(); refreshInBackground(); };
+// 同步拉到別台裝置的修改後：別台舊版記的書也轉成收藏，再重畫
+sync.onRemoteChange(() => { migrateOld(); refreshInBackground(); });
 
 /** 舊格式的資料轉成新版（開網站、匯入、同步之後跑）：舊的書 → 收藏；代購舊版的「批次」欄 → 備註的 #標籤 */
 function migrateOld() {
@@ -1381,8 +1363,8 @@ loadFilters();
 render();
 sync.onStatus(onSyncStatus);
 sync.initSync();
-// 這台存不進去（通常是空間滿了）要明講還沒存好，不能默默失敗
-db.onSaveError((e) => e && toast('這台裝置的儲存空間滿了：剛剛的修改還沒存好。請先登入同步，或到「設定」匯出備份後清掉舊資料。', 'error', { timeout: 30000 }));
+// 這台存不進去、同步時修好試算表上的問題：共用的提示（ui.js）
+initDataToasts({ db, sync });
 watchForUpdate({ ask: () => { updateReady = true; drawBanner(); }, save: db.saveNow });
 onInstallChange(refreshSettingsIfIdle);
 db.onChange(() => { drawBanner(); renderSyncPill(); });
