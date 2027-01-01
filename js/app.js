@@ -179,14 +179,19 @@ function proxyScope() {
   return { filters, trip, title, items, isClosed, openTrips, closedTrips, hasLoose, doneLoose, paid };
 }
 
-/** 換一趟：原生下拉（手機上就是系統選單） */
+/**
+ * 換一趟：原生下拉（手機上就是系統選單）。現在看的那一趟一定要在選項裡：
+ * 不然瀏覽器會自動選第一個，再點它不會觸發 change，就切不過去（例如全部都結清時）。
+ */
 function tripSelect(sc) {
-  const opt = (v, label) => `<option value="${esc(v)}" ${v === sc.trip ? 'selected' : ''}>${esc(label)}</option>`;
-  const open = [...sc.openTrips.map((t) => opt(t, t.replace(/^[#＃]/, ''))), sc.hasLoose ? opt(M.NO_BATCH, '零星代購') : '', sc.openTrips.length + sc.hasLoose > 1 ? opt('', '所有進行中') : ''].join('');
+  const opt = (v, label) => `<option value="${esc(v)}" ${M.sameTag(v, sc.trip) ? 'selected' : ''}>${esc(label)}</option>`;
+  const open = sc.openTrips.map((t) => opt(t, t.replace(/^[#＃]/, '')));
+  if (sc.hasLoose) open.push(opt(M.NO_BATCH, '零星代購'));
   const done = [...sc.closedTrips.map((t) => opt(t, t.replace(/^[#＃]/, ''))), sc.doneLoose ? opt(DONE_LOOSE, '零星（已完成）') : ''].join('');
-  if (!open && !done) return '';
+  if (!open.length && !done) return ''; // 一件代購都沒有：沒得換
+  if (open.length !== 1 || sc.trip === '') open.push(opt('', '所有進行中'));
   return `<label class="trip-switch">換一趟 ${svgIcon('chevron-right')}<select id="trip-select" data-keep-select aria-label="換一趟">
-    ${open ? `<optgroup label="進行中">${open}</optgroup>` : ''}${done ? `<optgroup label="已結清">${done}</optgroup>` : ''}</select></label>`;
+    <optgroup label="進行中">${open.join('')}</optgroup>${done ? `<optgroup label="已結清">${done}</optgroup>` : ''}</select></label>`;
 }
 
 /** 狀態膠囊：點了跳原生選單 */
